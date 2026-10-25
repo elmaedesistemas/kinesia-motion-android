@@ -1,7 +1,7 @@
 # KinesiaMotion para Android
 
 El SDK de Kinesia en Kotlin: mide ángulos articulares y cuenta repeticiones con la cámara.
-Es el equivalente de [KinesiaMotion para iOS](https://github.com/elmaedesistemas/kinesia-motion), con los
+Es el equivalente de [KinesiaMotion para iOS](https://github.com/elmaedesistemas/kinesia-motion-ios), con los
 mismos ángulos, el mismo conteo y el mismo catálogo de ejercicios. El JSON de ejercicios se comparte entre
 las dos plataformas.
 
