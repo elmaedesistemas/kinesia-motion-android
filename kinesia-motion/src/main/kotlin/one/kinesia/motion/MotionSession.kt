@@ -26,11 +26,25 @@ public class MotionSession(
     exercise: ExerciseDefinition,
     side: BodySide,
     private val smoothing: Double = 0.5,
+    space: MeasureSpace? = null,
 ) {
     public var exercise: ExerciseDefinition = exercise
         private set
     public var side: BodySide = side
         private set
+
+    /**
+     * Where angles are measured:
+     * - [MeasureSpace.IMAGE]: 2D, on the camera image. Works with any pose source.
+     * - [MeasureSpace.WORLD]: 3D. Needs a source that gives world points (`CameraPoseProvider(world = true)`).
+     * - null (default): 3D whenever the pose has it, 2D otherwise.
+     * Changing it applies from the next frame; the reps so far stay.
+     */
+    public var space: MeasureSpace? = space
+        set(value) {
+            field = value
+            synchronized(lock) { engine.space = value }
+        }
 
     /** Frames in a row before visibility flips (~0.25 s at 24 FPS). */
     public var framesToConfirmVisibility: Int = 6
@@ -245,5 +259,8 @@ public class MotionSession(
     }
 
     private fun makeEngine(): RepEngine =
-        RepEngine(exercise, side).also { it.smoothing = smoothing }
+        RepEngine(exercise, side).also {
+            it.smoothing = smoothing
+            it.space = space
+        }
 }

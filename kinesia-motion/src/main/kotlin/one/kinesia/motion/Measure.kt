@@ -117,6 +117,10 @@ public sealed interface Measure {
     }
 }
 
+/** [preferring] null: 3D when available, image otherwise. Otherwise that space only. */
+internal fun Measure.value(pose: Pose, side: BodySide, preferring: MeasureSpace?): Double? =
+    if (preferring == null) value(pose, side) else value(pose, side, preferring)
+
 internal object MeasureSerializer : KeyedSerializer<Measure>("one.kinesia.motion.Measure") {
     override fun encodeCase(value: Measure, json: Json): Pair<String, JsonElement> = when (value) {
         is Measure.Angle -> "angle" to json.encodeToJsonElement(Measure.Angle.serializer(), value)

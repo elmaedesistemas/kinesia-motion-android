@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 · 2026-11-06
+
+Choose 2D or 3D. Same API as KinesiaMotion for iOS 0.5.0.
+
+- `MotionSession(space = …)` and `MotionSession.space`: `IMAGE` always measures in 2D, `WORLD` always in 3D
+  (needs a provider with `world = true`), null (default) uses 3D whenever the pose has it. It can change live.
+- `RepEngine.space` does the same without a session; form rules follow it too.
+
 ## 0.2.0 · 2026-11-06
 
 3D measurement, opt-in. Same API as KinesiaMotion for iOS 0.4.0.

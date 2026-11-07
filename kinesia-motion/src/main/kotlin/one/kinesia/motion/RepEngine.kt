@@ -18,6 +18,11 @@ public class RepEngine(
     public var framesToCue: Int = 6
     /** EMA factor for the primary value. 1 = no smoothing. */
     public var smoothing: Double = 0.5
+    /**
+     * Where angles are measured: [MeasureSpace.IMAGE] (2D), [MeasureSpace.WORLD] (3D, needs poses
+     * with world points) or null to use 3D whenever the pose has it.
+     */
+    public var space: MeasureSpace? = null
     /** Hold exercises: how far (degrees) the value may drift before the hold clock restarts. */
     public var holdTolerance: Double = 5.0
 
@@ -59,7 +64,7 @@ public class RepEngine(
     private var confidenceFrames = 0
 
     public fun process(pose: Pose): List<MotionEvent> {
-        val raw = definition.primary.value(pose, side) ?: return emptyList()
+        val raw = definition.primary.value(pose, side, preferring = space) ?: return emptyList()
 
         val smoothed = value?.let { it + smoothing * (raw - it) } ?: raw
         value = smoothed
@@ -245,7 +250,7 @@ public class RepEngine(
     private fun checkForm(pose: Pose): List<MotionEvent> {
         val events = mutableListOf<MotionEvent>()
         for (rule in definition.rules) {
-            val broken = rule.isBroken(pose, side) ?: continue
+            val broken = rule.isBroken(pose, side, space) ?: continue
             val feedback = rule.feedback
 
             if (broken) {

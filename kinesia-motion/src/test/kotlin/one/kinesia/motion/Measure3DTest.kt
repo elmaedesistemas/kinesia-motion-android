@@ -88,4 +88,31 @@ class Measure3DTest {
         assertNull(elbow.value(pose, BodySide.RIGHT, MeasureSpace.WORLD))
         assertNotNull(elbow.value(pose, BodySide.RIGHT, MeasureSpace.IMAGE))
     }
+
+    @Test fun engineMeasuresInTheChosenSpace() {
+        val pose = turnedElbow(flexion = 120.0, turn = 50.0)
+        fun firstValue(space: MeasureSpace?, input: Pose = pose): Double? {
+            val engine = RepEngine(ExerciseLibrary.elbowFlexion, BodySide.RIGHT)
+            engine.space = space
+            engine.process(input)
+            return engine.value
+        }
+        assertEquals(elbow.imageValue(pose, BodySide.RIGHT), firstValue(MeasureSpace.IMAGE))
+        assertEquals(elbow.worldValue(pose, BodySide.RIGHT), firstValue(MeasureSpace.WORLD))
+        assertEquals(elbow.worldValue(pose, BodySide.RIGHT), firstValue(null))
+        // 3D forced but the pose has none: nothing is measured.
+        assertNull(firstValue(MeasureSpace.WORLD, pose.imageOnly))
+    }
+
+    @Test fun sessionPassesItsSpaceToTheEngine() {
+        val pose = turnedElbow(flexion = 120.0, turn = 50.0)
+        val session = MotionSession(ExerciseLibrary.elbowFlexion, BodySide.RIGHT, space = MeasureSpace.IMAGE)
+        session.process(pose)
+        assertEquals(elbow.imageValue(pose, BodySide.RIGHT), session.snapshot.value.value)
+
+        session.space = MeasureSpace.WORLD
+        session.reset()
+        session.process(pose)
+        assertEquals(elbow.worldValue(pose, BodySide.RIGHT), session.snapshot.value.value)
+    }
 }

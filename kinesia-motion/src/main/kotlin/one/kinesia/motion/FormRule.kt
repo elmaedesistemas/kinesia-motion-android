@@ -27,8 +27,8 @@ public data class FormRule(
     val allowed: ClosedFloatingPointRange<Double>,
 ) {
     /** null when the joints aren't visible (we don't punish what we can't see). */
-    internal fun isBroken(pose: Pose, side: BodySide): Boolean? {
-        val value = measure.value(pose, side) ?: return null
+    internal fun isBroken(pose: Pose, side: BodySide, space: MeasureSpace? = null): Boolean? {
+        val value = measure.value(pose, side, preferring = space) ?: return null
         return value !in allowed
     }
 }
