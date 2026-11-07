@@ -8,6 +8,12 @@ public object BlazePose {
     /** One detector landmark: x and y normalized to 0..1 (origin top-left), confidence 0..1 if known. */
     public data class Landmark(val x: Double, val y: Double, val confidence: Double? = null)
 
+    /**
+     * One detector world landmark, as MediaPipe gives it: meters, origin between the hips,
+     * x to the image's right, y **down**, z away from the camera.
+     */
+    public data class WorldLandmark(val x: Double, val y: Double, val z: Double)
+
     /** BlazePose index of each of our joints. Neck and root don't exist there: see [pose]. */
     internal val indices: Map<Joint, Int> = mapOf(
         Joint.NOSE to 0,
@@ -30,6 +36,8 @@ public object BlazePose {
      * - Neck and root are the midpoints of the shoulders and the hips, like Apple Vision's.
      * - [mirrored]: the image the detector saw was a mirror image (a selfie preview), so its
      *   "left" is the patient's real right. Coordinates stay in that image, to match the preview.
+     * - [worldLandmarks] (same 33 indices) add 3D points, turned to y up, for the joints kept
+     *   in 2D. Empty: the pose is 2D only.
      */
     public fun pose(
         landmarks: List<Landmark>,
@@ -37,9 +45,11 @@ public object BlazePose {
         timestamp: Double,
         mirrored: Boolean = false,
         minimumConfidence: Double = 0.3,
+        worldLandmarks: List<WorldLandmark> = emptyList(),
     ): Pose {
         val points = mutableMapOf<Joint, Point>()
         val confidence = mutableMapOf<Joint, Double>()
+        val world = mutableMapOf<Joint, Point3>()
 
         for ((detected, index) in indices) {
             val landmark = landmarks.getOrNull(index) ?: continue
@@ -48,6 +58,8 @@ public object BlazePose {
             val joint = if (mirrored) detected.mirrored else detected
             points[joint] = Point(landmark.x * imageSize.width, landmark.y * imageSize.height)
             if (score != null) confidence[joint] = score
+            // y down → y up. Flipping z too keeps the axes right-handed; angles don't change.
+            worldLandmarks.getOrNull(index)?.let { world[joint] = Point3(it.x, -it.y, -it.z) }
         }
 
         fun midpoint(joint: Joint, a: Joint, b: Joint) {
@@ -57,10 +69,13 @@ public object BlazePose {
             val ca = confidence[a]
             val cb = confidence[b]
             if (ca != null && cb != null) confidence[joint] = minOf(ca, cb)
+            val wa = world[a]
+            val wb = world[b]
+            if (wa != null && wb != null) world[joint] = Point3((wa.x + wb.x) / 2, (wa.y + wb.y) / 2, (wa.z + wb.z) / 2)
         }
         midpoint(Joint.NECK, Joint.LEFT_SHOULDER, Joint.RIGHT_SHOULDER)
         midpoint(Joint.ROOT, Joint.LEFT_HIP, Joint.RIGHT_HIP)
 
-        return Pose(points, timestamp, imageSize, confidence)
+        return Pose(points, timestamp, imageSize, confidence, world)
     }
 }

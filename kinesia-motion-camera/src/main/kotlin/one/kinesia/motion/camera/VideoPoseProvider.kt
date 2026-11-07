@@ -29,6 +29,8 @@ public class VideoPoseProvider(
     public val mirrored: Boolean = false,
     public val minimumConfidence: Double = 0.3,
     private val modelAssetPath: String = DEFAULT_POSE_MODEL,
+    /** Poses also carry MediaPipe's 3D points. */
+    public val world: Boolean = false,
 ) : PoseProvider {
 
     private val context = context.applicationContext
@@ -42,7 +44,7 @@ public class VideoPoseProvider(
         try {
             retriever.setDataSource(context, uri)
             val durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
-            PoseDetector(context, modelAssetPath, minimumConfidence).use { detector ->
+            PoseDetector(context, modelAssetPath, minimumConfidence, world).use { detector ->
                 var frame = 0L
                 while (true) {
                     val timeMs = (frame * 1000 / framesPerSecond).toLong()

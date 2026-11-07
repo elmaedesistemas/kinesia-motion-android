@@ -29,6 +29,8 @@ import java.util.concurrent.Executors
  *   so points line up with the preview and poses carry the patient's real left/right.
  * - Pass [previewSurface] (e.g. `previewView.surfaceProvider`) to show the live image.
  * - One collection at a time. The app asks for the CAMERA permission before collecting.
+ * - [world] = true: poses also carry MediaPipe's 3D points, so angles hold when the patient
+ *   isn't square to the camera. MediaPipe computes them anyway, so it costs almost nothing.
  */
 public class CameraPoseProvider(
     context: Context,
@@ -37,6 +39,7 @@ public class CameraPoseProvider(
     public val minimumConfidence: Double = 0.3,
     private val previewSurface: Preview.SurfaceProvider? = null,
     private val modelAssetPath: String = DEFAULT_POSE_MODEL,
+    public val world: Boolean = false,
 ) : PoseProvider {
 
     public enum class Camera { FRONT, BACK }
@@ -46,7 +49,7 @@ public class CameraPoseProvider(
     override fun poses(): Flow<Pose> = callbackFlow {
         val analysisThread = Executors.newSingleThreadExecutor()
         val mainThread = ContextCompat.getMainExecutor(context)
-        val detector = PoseDetector(context, modelAssetPath, minimumConfidence)
+        val detector = PoseDetector(context, modelAssetPath, minimumConfidence, world)
         val mirrored = camera == Camera.FRONT
 
         val analysis = ImageAnalysis.Builder()

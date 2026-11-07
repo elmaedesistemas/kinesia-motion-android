@@ -23,6 +23,8 @@ internal class PoseDetector(
     context: Context,
     modelAssetPath: String,
     private val minimumConfidence: Double,
+    /** Also read MediaPipe's world landmarks, so poses carry 3D points. */
+    private val world: Boolean = false,
 ) : AutoCloseable {
     private val landmarker = PoseLandmarker.createFromOptions(
         context,
@@ -56,12 +58,17 @@ internal class PoseDetector(
                 confidence = it.visibility().orElse(null)?.toDouble(),
             )
         }
+        val worldLandmarks = if (!world) emptyList() else
+            result.worldLandmarks().firstOrNull().orEmpty().map {
+                BlazePose.WorldLandmark(x = it.x().toDouble(), y = it.y().toDouble(), z = it.z().toDouble())
+            }
         return BlazePose.pose(
             landmarks = landmarks,
             imageSize = Size(bitmap.width.toDouble(), bitmap.height.toDouble()),
             timestamp = timestampMs / 1000.0,
             mirrored = mirrored,
             minimumConfidence = minimumConfidence,
+            worldLandmarks = worldLandmarks,
         )
     }
 

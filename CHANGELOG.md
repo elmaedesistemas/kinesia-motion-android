@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.0 · 2026-11-06
+
+3D measurement, opt-in. Same API as KinesiaMotion for iOS 0.4.0.
+
+- `Pose.world`: optional 3D positions (`Point3`, meters, y up) for the joints in `points`. `pose.imageOnly` drops them.
+- `Measure.value(pose, side)` measures in 3D when every joint it needs has a world point, and on the
+  image otherwise. `imageValue`, `worldValue` and `value(pose, side, space)` with `MeasureSpace` force one space.
+- `BlazePose.pose(worldLandmarks = …)` takes MediaPipe's world landmarks and turns them to y up.
+- `CameraPoseProvider(world = true)` and `VideoPoseProvider(world = true)` read MediaPipe's world landmarks.
+  Off by default, so nothing changes for existing apps.
+
 ## 0.1.0 · 2026-10-25
 
 First release: the Kotlin port of KinesiaMotion for iOS 0.3.0.

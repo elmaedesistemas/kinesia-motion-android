@@ -4,6 +4,15 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 
+/** Where a measure is taken. */
+public enum class MeasureSpace {
+    /** On the camera image (2D). Needs the patient square to the camera. */
+    IMAGE,
+
+    /** With the pose's 3D points. Holds even when the patient turns a little. */
+    WORLD,
+}
+
 /** Something we can read from a pose, in degrees. Pure data: it can live in JSON. */
 @Serializable(with = MeasureSerializer::class)
 public sealed interface Measure {
@@ -33,7 +42,21 @@ public sealed interface Measure {
         public constructor(a: String, b: String) : this(LandmarkRef.of(a), LandmarkRef.of(b))
     }
 
-    public fun value(pose: Pose, side: BodySide): Double? {
+    /**
+     * The measure in 3D when the pose has world points for every joint it needs,
+     * otherwise in the image.
+     */
+    public fun value(pose: Pose, side: BodySide): Double? =
+        worldValue(pose, side) ?: imageValue(pose, side)
+
+    /** The measure in one space only, with no fallback to the other. */
+    public fun value(pose: Pose, side: BodySide, space: MeasureSpace): Double? = when (space) {
+        MeasureSpace.IMAGE -> imageValue(pose, side)
+        MeasureSpace.WORLD -> worldValue(pose, side)
+    }
+
+    /** The measure in the image plane, ignoring any 3D points. */
+    public fun imageValue(pose: Pose, side: BodySide): Double? {
         fun point(ref: LandmarkRef) = pose[ref.joint(side)]
 
         return when (this) {
@@ -43,7 +66,7 @@ public sealed interface Measure {
                 val pb = point(b) ?: return null
                 Geometry.angle(pv, pa, pb)
             }
-            is Flexion -> Angle(a, vertex, b).value(pose, side)?.let { 180 - it }
+            is Flexion -> Angle(a, vertex, b).imageValue(pose, side)?.let { 180 - it }
             is FromVertical -> {
                 val pf = point(from) ?: return null
                 val pt = point(to) ?: return null
@@ -53,6 +76,31 @@ public sealed interface Measure {
                 val pa = point(a) ?: return null
                 val pb = point(b) ?: return null
                 Geometry.tilt(pa, pb)
+            }
+        }
+    }
+
+    /** The measure in 3D. null when any joint it needs has no world point. */
+    public fun worldValue(pose: Pose, side: BodySide): Double? {
+        fun point(ref: LandmarkRef) = pose.world[ref.joint(side)]
+
+        return when (this) {
+            is Angle -> {
+                val pa = point(a) ?: return null
+                val pv = point(vertex) ?: return null
+                val pb = point(b) ?: return null
+                Geometry3D.angle(pv, pa, pb)
+            }
+            is Flexion -> Angle(a, vertex, b).worldValue(pose, side)?.let { 180 - it }
+            is FromVertical -> {
+                val pf = point(from) ?: return null
+                val pt = point(to) ?: return null
+                Geometry3D.fromVertical(pf, pt)
+            }
+            is Tilt -> {
+                val pa = point(a) ?: return null
+                val pb = point(b) ?: return null
+                Geometry3D.tilt(pa, pb)
             }
         }
     }

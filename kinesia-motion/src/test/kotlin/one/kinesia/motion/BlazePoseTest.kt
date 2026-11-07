@@ -70,4 +70,23 @@ class BlazePoseTest {
         )
         assertTrue(isClose(ExerciseLibrary.elbowFlexion.primary.value(pose, BodySide.RIGHT), 90.0))
     }
+
+    @Test fun worldLandmarksBecomeYUpPointsForKeptJoints() {
+        val world = MutableList(33) { BlazePose.WorldLandmark(0.0, 0.0, 0.0) }
+        world[11] = BlazePose.WorldLandmark(0.2, -0.5, 0.1)   // left shoulder, above the hips
+        world[12] = BlazePose.WorldLandmark(-0.2, -0.5, 0.1)
+        world[13] = BlazePose.WorldLandmark(0.3, -0.2, 0.0)   // left elbow, dropped in 2D
+        val pose = BlazePose.pose(
+            landmarks(13 to BlazePose.Landmark(0.5, 0.5, 0.1)),
+            size, timestamp = 0.0, worldLandmarks = world,
+        )
+
+        assertEquals(Point3(0.2, 0.5, -0.1), pose.world[Joint.LEFT_SHOULDER])
+        assertEquals(Point3(0.0, 0.5, -0.1), pose.world[Joint.NECK])
+        assertNull(pose.world[Joint.LEFT_ELBOW])
+    }
+
+    @Test fun withoutWorldLandmarksThePoseIs2D() {
+        assertTrue(BlazePose.pose(landmarks(), size, timestamp = 0.0).world.isEmpty())
+    }
 }
