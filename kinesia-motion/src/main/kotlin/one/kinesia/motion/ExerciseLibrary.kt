@@ -83,6 +83,24 @@ public object ExerciseLibrary {
         defaultTarget = 160.0,
     )
 
+    /**
+     * Shoulder extension (straight arm back behind the body), standing, seen from the side.
+     * The angle has no direction, so the arm must go back, as the app asks.
+     * Form: elbow straight and the trunk doesn't lean forward to add degrees.
+     */
+    public val shoulderExtension: ExerciseDefinition = ExerciseDefinition(
+        id = "shoulder.extension",
+        region = BodyRegion.SHOULDER,
+        view = CameraView.SIDE,
+        kind = Kind.Reps(low = 15.0, high = 30.0),
+        primary = FromVertical("shoulder", "elbow"),
+        rules = listOf(
+            FormRule(FormFeedback.KEEP_ELBOW_STRAIGHT, Flexion("shoulder", "elbow", "wrist"), 0.0..25.0),
+            FormRule(FormFeedback.KEEP_TRUNK_UPRIGHT, FromVertical("shoulder", "hip"), 0.0..15.0),
+        ),
+        defaultTarget = 50.0,
+    )
+
     // Hip
 
     /**
@@ -117,6 +135,24 @@ public object ExerciseLibrary {
             FormRule(FormFeedback.KEEP_TRUNK_UPRIGHT, FromVertical("shoulder", "hip"), 0.0..15.0),
         ),
         defaultTarget = 40.0,
+    )
+
+    /**
+     * Standing hip extension (straight leg back), seen from the side, holding a chair.
+     * The angle has no direction, so the leg must go back, as the app asks.
+     * Form: knee straight and trunk upright: leaning forward is how the back fakes hip extension.
+     */
+    public val hipExtensionStanding: ExerciseDefinition = ExerciseDefinition(
+        id = "hip.extension.standing",
+        region = BodyRegion.HIP,
+        view = CameraView.SIDE,
+        kind = Kind.Reps(low = 8.0, high = 15.0),
+        primary = FromVertical("hip", "ankle"),
+        rules = listOf(
+            FormRule(FormFeedback.KEEP_KNEE_STRAIGHT, Flexion("hip", "knee", "ankle"), 0.0..20.0),
+            FormRule(FormFeedback.KEEP_TRUNK_UPRIGHT, FromVertical("shoulder", "hip"), 0.0..15.0),
+        ),
+        defaultTarget = 20.0,
     )
 
     // Ankle
@@ -157,6 +193,44 @@ public object ExerciseLibrary {
         defaultTarget = 40.0,
     )
 
+    // Trunk
+
+    /**
+     * Trunk forward bend (reach toward the floor), standing, seen from the side.
+     * 2D pose has no spine points, so we read the trunk's lean from vertical (shoulder over hip):
+     * it adds lumbar and hip flexion, like the inclinometer at the shoulders.
+     * Form: knees straight, so bending them doesn't buy depth.
+     */
+    public val trunkFlexion: ExerciseDefinition = ExerciseDefinition(
+        id = "trunk.flexion",
+        region = BodyRegion.BACK,
+        view = CameraView.SIDE,
+        kind = Kind.Reps(low = 20.0, high = 45.0),
+        primary = FromVertical("shoulder", "hip"),
+        rules = listOf(
+            FormRule(FormFeedback.KEEP_KNEE_STRAIGHT, Flexion("hip", "knee", "ankle"), 0.0..20.0),
+        ),
+        defaultTarget = 70.0,
+    )
+
+    /**
+     * Trunk side bend (hand slides down the thigh), standing, seen from the front.
+     * Reads the midline (between the shoulders to between the hips) against vertical.
+     * The angle has no direction: run it once per side.
+     * Form: hips level, so the pelvis doesn't shift to fake the bend.
+     */
+    public val trunkLateralFlexion: ExerciseDefinition = ExerciseDefinition(
+        id = "trunk.lateralFlexion",
+        region = BodyRegion.BACK,
+        view = CameraView.FRONT,
+        kind = Kind.Reps(low = 10.0, high = 20.0),
+        primary = FromVertical("neck", "root"),
+        rules = listOf(
+            FormRule(FormFeedback.KEEP_HIPS_LEVEL, Tilt("hip", "opposite.hip"), 0.0..10.0),
+        ),
+        defaultTarget = 30.0,
+    )
+
     public val all: List<ExerciseDefinition> = listOf(
         elbowFlexion,
         kneeFlexionStanding,
@@ -166,6 +240,10 @@ public object ExerciseLibrary {
         hipAbductionStanding,
         ankleDorsiflexionLunge,
         neckLateralFlexion,
+        shoulderExtension,
+        hipExtensionStanding,
+        trunkFlexion,
+        trunkLateralFlexion,
     )
 
     public fun definition(id: String): ExerciseDefinition? = all.firstOrNull { it.id == id }

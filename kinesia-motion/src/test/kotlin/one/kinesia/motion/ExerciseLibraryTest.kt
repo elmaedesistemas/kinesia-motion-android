@@ -21,6 +21,7 @@ class ExerciseLibraryTest {
             listOf(
                 "elbow.flexion", "knee.flexion.standing", "shoulder.flexion", "shoulder.abduction",
                 "hip.flexion.standing", "hip.abduction.standing", "ankle.dorsiflexion.lunge", "neck.lateralFlexion",
+                "shoulder.extension", "hip.extension.standing", "trunk.flexion", "trunk.lateralFlexion",
             ),
             ExerciseLibrary.all.map { it.id },
         )
@@ -66,7 +67,7 @@ class ExerciseLibraryTest {
 
     @Test fun everyRegionHasAnExercise() {
         val covered = ExerciseLibrary.all.map { it.region }.toSet()
-        for (region in listOf(BodyRegion.NECK, BodyRegion.SHOULDER, BodyRegion.ELBOW, BodyRegion.HIP, BodyRegion.KNEE, BodyRegion.ANKLE)) {
+        for (region in listOf(BodyRegion.NECK, BodyRegion.SHOULDER, BodyRegion.ELBOW, BodyRegion.BACK, BodyRegion.HIP, BodyRegion.KNEE, BodyRegion.ANKLE)) {
             assertTrue(region in covered, "No exercise for $region")
         }
     }
@@ -113,6 +114,63 @@ class ExerciseLibraryTest {
     @Test fun readsAHandWrittenHold() {
         val json = """[{"id":"ankle.dorsiflexion.lunge","region":"ankle","view":"side","kind":{"hold":{"threshold":15,"seconds":3}},"primary":{"fromVertical":{"from":"knee","to":"ankle"}},"rules":[{"feedback":"keepTrunkUpright","measure":{"fromVertical":{"from":"shoulder","to":"hip"}},"allowed":[0,30]}],"defaultTarget":35}]"""
         assertEquals(ExerciseLibrary.ankleDorsiflexionLunge, ExerciseLibrary.decode(json).first())
+    }
+
+    @Test fun armBehindReadsShoulderExtension() {
+        // Right arm straight back, 40° behind the body (side view).
+        val pose = standingPose()
+        val shoulder = pose[Joint.RIGHT_SHOULDER]!!
+        val r = 40 * PI / 180
+        val back = pose
+            .with(Joint.RIGHT_ELBOW, Point(shoulder.x - 150 * sin(r), shoulder.y + 150 * cos(r)))
+            .with(Joint.RIGHT_WRIST, Point(shoulder.x - 280 * sin(r), shoulder.y + 280 * cos(r)))
+        val exercise = ExerciseLibrary.shoulderExtension
+        assertTrue(isClose(exercise.primary.value(back, BodySide.RIGHT), 40.0))
+        assertTrue(exercise.rules.all { it.isBroken(back, BodySide.RIGHT) == false })
+    }
+
+    @Test fun legBackReadsHipExtension() {
+        // Right leg straight back, 20° behind the body (side view).
+        val pose = standingPose()
+        val hip = pose[Joint.RIGHT_HIP]!!
+        val r = 20 * PI / 180
+        val back = pose
+            .with(Joint.RIGHT_KNEE, Point(hip.x - 200 * sin(r), hip.y + 200 * cos(r)))
+            .with(Joint.RIGHT_ANKLE, Point(hip.x - 400 * sin(r), hip.y + 400 * cos(r)))
+        val exercise = ExerciseLibrary.hipExtensionStanding
+        assertTrue(isClose(exercise.primary.value(back, BodySide.RIGHT), 20.0))
+        assertTrue(exercise.rules.all { it.isBroken(back, BodySide.RIGHT) == false })
+    }
+
+    @Test fun bendingForwardReadsTrunkFlexion() {
+        // Trunk pivots 70° forward over the hips, knees straight (side view).
+        var pose = standingPose()
+        val r = 70 * PI / 180
+        for (side in BodySide.entries) {
+            val hip = pose[Joint.hip(side)]!!
+            pose = pose.with(Joint.shoulder(side), Point(hip.x + 300 * sin(r), hip.y - 300 * cos(r)))
+        }
+        val exercise = ExerciseLibrary.trunkFlexion
+        assertTrue(isClose(exercise.primary.value(pose, BodySide.RIGHT), 70.0))
+        assertTrue(exercise.rules.all { it.isBroken(pose, BodySide.RIGHT) == false })
+    }
+
+    @Test fun sideBendReadsTrunkLateralFlexion() {
+        // The midline tilts 30° to one side over level hips (front view).
+        val pose = standingPose()
+        val root = pose[Joint.ROOT]!!
+        val r = 30 * PI / 180
+        val bent = pose.with(Joint.NECK, Point(root.x + 300 * sin(r), root.y - 300 * cos(r)))
+        val exercise = ExerciseLibrary.trunkLateralFlexion
+        for (side in BodySide.entries) {
+            assertTrue(isClose(exercise.primary.value(bent, side), 30.0))
+            assertTrue(exercise.rules.all { it.isBroken(bent, side) == false })
+        }
+    }
+
+    @Test fun trunkSideBendRuleCatchesHipHike() {
+        val pose = standingPose().with(Joint.RIGHT_HIP, Point(-42.0, 270.0))
+        assertEquals(true, ExerciseLibrary.trunkLateralFlexion.rules[0].isBroken(pose, BodySide.RIGHT))
     }
 
     @Test fun elbowRuleCatchesShoulderCheating() {
