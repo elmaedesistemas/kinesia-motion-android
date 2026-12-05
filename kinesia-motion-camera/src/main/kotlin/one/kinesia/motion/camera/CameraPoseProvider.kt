@@ -98,7 +98,7 @@ public class CameraPoseProvider(
 }
 
 /** The frame as an upright ARGB bitmap, mirrored when asked (to match a selfie preview). */
-private fun ImageProxy.uprightBitmap(mirrored: Boolean): Bitmap {
+internal fun ImageProxy.uprightBitmap(mirrored: Boolean): Bitmap {
     val source = toBitmap()
     val rotation = imageInfo.rotationDegrees
     if (rotation == 0 && !mirrored) return source

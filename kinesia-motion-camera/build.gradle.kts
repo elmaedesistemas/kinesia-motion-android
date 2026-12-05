@@ -59,7 +59,20 @@ val downloadPoseModel by tasks.registering {
         URI(url).toURL().openStream().use { input -> file.outputStream().use { input.copyTo(it) } }
     }
 }
-tasks.named("preBuild") { dependsOn(downloadPoseModel) }
+// The face model, for facial physio (Bell's palsy): 478 mesh points and 52 blendshapes per frame.
+val downloadFaceModel by tasks.registering {
+    val model = "face_landmarker.task"
+    val url = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/$model"
+    val target = layout.projectDirectory.file("src/main/assets/$model")
+    outputs.file(target)
+    doLast {
+        val file = target.asFile
+        if (file.exists()) return@doLast
+        file.parentFile.mkdirs()
+        URI(url).toURL().openStream().use { input -> file.outputStream().use { input.copyTo(it) } }
+    }
+}
+tasks.named("preBuild") { dependsOn(downloadPoseModel, downloadFaceModel) }
 
 afterEvaluate {
     publishing {
