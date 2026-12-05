@@ -25,6 +25,14 @@ public class RepEngine(
     public var space: MeasureSpace? = null
     /** Hold exercises: how far (degrees) the value may drift before the hold clock restarts. */
     public var holdTolerance: Double = 5.0
+    /** Fewest frames with the joints in view for a rep to count (a rep is ~1 s, 10+ frames at any rate). */
+    public var minimumFramesPerRep: Int = 5
+    /** Longest stretch (seconds) without the joints in view inside a rep before it no longer counts. */
+    public var maximumGap: Double = 0.5
+    /** A frame is seen clearly when its measured joints' weakest confidence reaches this. */
+    public var clearConfidence: Double = 0.5
+    /** Least share of a rep's frames that must be seen clearly. */
+    public var minimumClearShare: Double = 0.3
 
     public var value: Double? = null
         private set
@@ -62,6 +70,9 @@ public class RepEngine(
     private var previousTime: Double? = null
     private var confidenceSum = 0.0
     private var confidenceFrames = 0
+    private var lastFrameTime: Double? = null
+    private var longestGap = 0.0
+    private var clearFrames = 0
 
     public fun process(pose: Pose): List<MotionEvent> {
         val raw = definition.primary.value(pose, side, preferring = space) ?: return emptyList()
@@ -113,6 +124,7 @@ public class RepEngine(
                     riseDuration = peakTime - repStart,
                     peakVelocity = maxVelocity,
                     confidence = averageConfidence(),
+                    lostTracking = trackingLost(),
                 ),
             )
         }
@@ -153,6 +165,7 @@ public class RepEngine(
             holdValues.clear()
             frames = 0
             faultFrames.clear()
+            clearFrames = if ((confidence ?: 1.0) >= clearConfidence) 1 else 0
         }
 
         frames += 1
@@ -175,6 +188,7 @@ public class RepEngine(
                     riseDuration = start - repStart,
                     peakVelocity = maxVelocity,
                     confidence = averageConfidence(),
+                    lostTracking = trackingLost(),
                 ),
             )
         }
@@ -197,10 +211,17 @@ public class RepEngine(
         maxVelocity = 0.0
         confidenceSum = 0.0
         confidenceFrames = 0
+        lastFrameTime = time
+        longestGap = 0.0
+        clearFrames = 0
     }
 
     /** Per-frame bookkeeping for the rep's metrics. */
     private fun track(value: Double, time: Double) {
+        lastFrameTime?.let { longestGap = max(longestGap, time - it) }
+        lastFrameTime = time
+        // A source without confidences (recordings, tests) counts as clear.
+        if ((confidence ?: 1.0) >= clearConfidence) clearFrames += 1
         if (value > repPeak) {
             repPeak = value
             peakTime = time
@@ -211,6 +232,12 @@ public class RepEngine(
             confidenceFrames += 1
         }
     }
+
+    /** Too few frames, a long gap, or mostly unclear frames with the joints in view during this rep. */
+    private fun trackingLost(): Boolean =
+        frames < minimumFramesPerRep ||
+            longestGap > maximumGap ||
+            clearFrames < minimumClearShare * max(frames, 1)
 
     private fun averageConfidence(): Double? =
         if (confidenceFrames > 0) confidenceSum / confidenceFrames else null

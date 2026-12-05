@@ -59,6 +59,40 @@ class RepEngineTest {
         assertNull(engine.value)
     }
 
+    /** Seen on device (5/12/26): elbow raised in side view, arm lost on most frames, a 3-frame rep counted. */
+    @Test fun repSeenOnTooFewFramesDoesNotCount() {
+        val engine = makeEngine()
+        listOf(10.0, 140.0, 140.0, 10.0).forEachIndexed { i, f -> engine.process(elbowPose(f, time = i * 0.1)) }
+        assertEquals(0, engine.count)
+        assertEquals(true, engine.rejected.first().lostTracking)
+        assertTrue(engine.rejected.first().faults.isEmpty())
+    }
+
+    @Test fun repWithALongGapDoesNotCount() {
+        val engine = makeEngine()
+        // Rising for 0.4 s, then nothing for 0.8 s (arm out of sight), then back down.
+        listOf(10.0, 50.0, 90.0, 120.0, 140.0).forEachIndexed { i, f -> engine.process(elbowPose(f, time = i * 0.1)) }
+        listOf(120.0, 80.0, 40.0, 10.0).forEachIndexed { i, f -> engine.process(elbowPose(f, time = 1.2 + i * 0.1)) }
+        assertEquals(0, engine.count)
+        assertEquals(true, engine.rejected.first().lostTracking)
+    }
+
+    @Test fun repSeenMostlyAtLowConfidenceDoesNotCount() {
+        val engine = makeEngine()
+        oneRep(130.0).forEachIndexed { i, pose ->
+            val value = if (i % 4 == 0) 0.9 else 0.35
+            engine.process(pose.copy(confidence = pose.points.keys.associateWith { value }))
+        }
+        assertEquals(0, engine.count)
+        assertEquals(true, engine.rejected.first().lostTracking)
+    }
+
+    @Test fun steadyRepIsWellTracked() {
+        val engine = makeEngine()
+        oneRep(130.0).forEach { engine.process(it) }
+        assertEquals(false, engine.reps.first().lostTracking)
+    }
+
     @Test fun resetStartsOver() {
         val engine = makeEngine()
         oneRep(130.0).forEach { engine.process(it) }

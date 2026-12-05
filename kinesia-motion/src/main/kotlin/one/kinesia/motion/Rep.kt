@@ -17,8 +17,13 @@ public data class Rep(
     val peakVelocity: Double = 0.0,
     /** Average detector confidence of the measured joints, 0..1. null when the source gives none. */
     val confidence: Double? = null,
+    /**
+     * The joints were out of sight for too much of the rep (too few frames, a long gap, or mostly
+     * unclear frames), so its form couldn't be checked. Such a rep is rejected.
+     */
+    val lostTracking: Boolean = false,
 ) {
-    val isClean: Boolean get() = faults.isEmpty()
+    val isClean: Boolean get() = faults.isEmpty() && !lostTracking
 
     /** From the peak back to rest. 0 for holds. */
     val returnDuration: Double get() = max(0.0, duration - riseDuration)
