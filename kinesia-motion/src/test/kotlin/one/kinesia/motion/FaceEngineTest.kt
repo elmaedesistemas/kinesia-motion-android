@@ -27,6 +27,9 @@ private fun face(
     tilt: Double = 0.0,
     nostrilLeft: Double = 0.0,
     nostrilRight: Double = 0.0,
+    cornerInLeft: Double = 0.0,
+    cornerInRight: Double = 0.0,
+    hand: Boolean = false,
 ) = FaceFrame(
     points = mapOf(
         FaceLandmark.LEFT_EYE_OUTER to Point(300.0, 300.0 - tilt),
@@ -37,11 +40,12 @@ private fun face(
         FaceLandmark.LEFT_NOSTRIL to Point(225.0, 400.0 - nostrilLeft),
         FaceLandmark.RIGHT_NOSTRIL to Point(175.0, 400.0 - nostrilRight),
         FaceLandmark.UPPER_LIP to Point(200.0, 440.0),
-        FaceLandmark.LEFT_MOUTH_CORNER to Point(250.0, 450.0),
-        FaceLandmark.RIGHT_MOUTH_CORNER to Point(150.0, 450.0),
+        FaceLandmark.LEFT_MOUTH_CORNER to Point(250.0 - cornerInLeft, 450.0),
+        FaceLandmark.RIGHT_MOUTH_CORNER to Point(150.0 + cornerInRight, 450.0),
     ),
     blendshapes = blendshapes,
     timestamp = time,
+    isHandOverFace = hand,
 )
 
 private fun smile(time: Double, left: Double, right: Double, turn: Double = 0.0) =
@@ -122,6 +126,32 @@ class FaceEngineTest {
         val rep = assertNotNull(engine.reps.firstOrNull())
         assertEquals(BodySide.RIGHT, rep.weaker)
         assertTrue(rep.symmetry < 40)
+    }
+
+    /** Left palsy (patient video, 5/12/26): the healthy right corner moves in and pushes the weak left one out. */
+    @Test fun puckerAgainstTheMidline() {
+        val engine = FaceEngine(FaceLibrary.lipPucker)
+        (0 until 30).forEach { engine.process(face(it / 30.0)) }
+        listOf(0.0, 4.0, 8.0, 12.0, 14.0, 14.0, 14.0, 12.0, 8.0, 4.0, 0.0).forEachIndexed { i, k ->
+            engine.process(face(1 + i / 30.0, cornerInLeft = -k / 2, cornerInRight = k))
+        }
+        val rep = assertNotNull(engine.reps.firstOrNull())
+        assertEquals(BodySide.LEFT, rep.weaker)
+        assertTrue(rep.symmetry < 10)
+    }
+
+    @Test fun handOverFaceMarksTheRepAssisted() {
+        val engine = FaceEngine(FaceLibrary.smile)
+        (0 until 30).forEach { engine.process(smile(it / 30.0, 0.02, 0.02)) }
+        val events = mutableListOf<FaceEvent>()
+        listOf(0.0, 0.3, 0.6, 0.9, 1.0, 1.0, 0.9, 0.6, 0.3, 0.0).forEachIndexed { i, k ->
+            val frame = face(1 + i / 30.0, mapOf("mouthSmileLeft" to 0.02 + 0.6 * k, "mouthSmileRight" to 0.02 + 0.8 * k), hand = i == 4)
+            events += engine.process(frame)
+        }
+        assertTrue(FaceEvent.HandOverFaceChanged(true) in events)
+        val rep = assertNotNull(engine.reps.firstOrNull())
+        assertTrue(rep.assisted)
+        assertNull(engine.averageSymmetry)
     }
 
     @Test fun swappingSidesForAMirrorImage() {

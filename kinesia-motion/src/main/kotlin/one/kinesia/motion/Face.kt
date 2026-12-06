@@ -28,6 +28,12 @@ public data class FaceFrame(
     val points: Map<Int, Point>,
     val blendshapes: Map<String, Double> = emptyMap(),
     val timestamp: Double,
+    /**
+     * A hand covers part of the face (the patient helping the weak side with a finger, as physios
+     * often ask). The face detector still guesses the hidden points, so reps done like this are
+     * marked assisted and left out of the symmetry. Providers that can't tell leave it false.
+     */
+    val isHandOverFace: Boolean = false,
 ) {
     val isEmpty: Boolean get() = points.isEmpty()
 
@@ -47,6 +53,7 @@ public data class FaceFrame(
             }
         },
         timestamp = timestamp,
+        isHandOverFace = isHandOverFace,
     )
 }
 
@@ -101,6 +108,20 @@ public sealed interface FaceSignal {
      */
     public data class Shrinks(val left: List<Int>, val right: List<Int>) : FaceSignal
 
+    /**
+     * A point moving toward the face's midline (the perpendicular bisector of the outer eye corners),
+     * in eye spans. Reads as the negated distance, so it grows as the point moves in. Unlike [Shrinks]
+     * against a point that moves too (the lip center), the midline stays put: in facial palsy the
+     * healthy side pushes the lips across, and a moving reference credited the weak side.
+     */
+    public data class TowardMidline(val left: Int, val right: Int) : FaceSignal
+
+    /**
+     * A point rising toward the eye line (through the outer eye corners), in eye spans. Reads as the
+     * negated distance below the line. Squinting barely moves the outer corners.
+     */
+    public data class TowardEyeLine(val left: Int, val right: Int) : FaceSignal
+
     /** The raw value on one side, or null when the frame lacks what it needs. */
     public fun value(frame: FaceFrame, side: BodySide): Double? = when (this) {
         is Blendshape -> frame.blendshapes[if (side == BodySide.LEFT) left else right]
@@ -111,6 +132,16 @@ public sealed interface FaceSignal {
             val scale = Face.eyeSpan(frame)
             if (pair.size != 2 || a == null || b == null || scale == null) null
             else -hypot(a.x - b.x, a.y - b.y) / scale
+        }
+        is TowardMidline -> {
+            val point = frame[if (side == BodySide.LEFT) left else right]
+            val axes = Face.axes(frame)
+            if (point == null || axes == null) null else -abs(axes.across(point))
+        }
+        is TowardEyeLine -> {
+            val point = frame[if (side == BodySide.LEFT) left else right]
+            val axes = Face.axes(frame)
+            if (point == null || axes == null) null else -abs(axes.down(point))
         }
     }
 }
@@ -142,24 +173,25 @@ public object FaceLibrary {
     public val smile: FaceMovement =
         FaceMovement("face.smile", FaceSignal.Blendshape("mouthSmileLeft", "mouthSmileRight"), 0.15, 0.35)
 
-    /** Wrinkle the nose. `noseSneer` stays near 0 on MediaPipe: read from the nostril rising toward the eye. */
+    /**
+     * Wrinkle the nose. `noseSneer` stays near 0 on MediaPipe: read from the nostril rising toward the
+     * eye line. Thresholds sit well above the point noise (~0.007 eye spans on a patient video, 5/12/26),
+     * which used to count noise as reps.
+     */
     public val noseWrinkle: FaceMovement = FaceMovement(
         "face.noseWrinkle",
-        FaceSignal.Shrinks(
-            listOf(FaceLandmark.LEFT_NOSTRIL, FaceLandmark.LEFT_EYE_INNER),
-            listOf(FaceLandmark.RIGHT_NOSTRIL, FaceLandmark.RIGHT_EYE_INNER),
-        ),
-        0.012, 0.03,
+        FaceSignal.TowardEyeLine(FaceLandmark.LEFT_NOSTRIL, FaceLandmark.RIGHT_NOSTRIL),
+        0.02, 0.04,
     )
 
-    /** Pucker the lips (whistle): each mouth corner moves toward the center of the lip. */
+    /**
+     * Pucker the lips (whistle): each mouth corner moves toward the face's midline. With a facial palsy
+     * the weak corner stays put or is pushed out by the healthy side (patient video, 5/12/26).
+     */
     public val lipPucker: FaceMovement = FaceMovement(
         "face.lipPucker",
-        FaceSignal.Shrinks(
-            listOf(FaceLandmark.LEFT_MOUTH_CORNER, FaceLandmark.UPPER_LIP),
-            listOf(FaceLandmark.RIGHT_MOUTH_CORNER, FaceLandmark.UPPER_LIP),
-        ),
-        0.012, 0.03,
+        FaceSignal.TowardMidline(FaceLandmark.LEFT_MOUTH_CORNER, FaceLandmark.RIGHT_MOUTH_CORNER),
+        0.015, 0.03,
     )
 
     public val all: List<FaceMovement> = listOf(browRaise, eyeClosure, smile, noseWrinkle, lipPucker)
@@ -169,6 +201,32 @@ public object FaceLibrary {
 
 /** Face geometry shared by the measures and the head check. */
 public object Face {
+    /**
+     * The face's own axes: origin between the outer eye corners, `across` along the eye line (positive
+     * toward the patient's left eye), `down` perpendicular to it, both in eye spans. Head roll and
+     * camera distance cancel out.
+     */
+    public class Axes internal constructor(
+        private val originX: Double,
+        private val originY: Double,
+        private val ux: Double,
+        private val uy: Double,
+        private val span: Double,
+    ) {
+        /** Signed distance from the midline, in eye spans. */
+        public fun across(point: Point): Double = ((point.x - originX) * ux + (point.y - originY) * uy) / span
+
+        /** Signed distance from the eye line, in eye spans. */
+        public fun down(point: Point): Double = (-(point.x - originX) * uy + (point.y - originY) * ux) / span
+    }
+
+    public fun axes(frame: FaceFrame): Axes? {
+        val left = frame[FaceLandmark.LEFT_EYE_OUTER] ?: return null
+        val right = frame[FaceLandmark.RIGHT_EYE_OUTER] ?: return null
+        val span = eyeSpan(frame) ?: return null
+        return Axes((left.x + right.x) / 2, (left.y + right.y) / 2, (left.x - right.x) / span, (left.y - right.y) / span, span)
+    }
+
     /** Distance between the outer eye corners: the face's own ruler. */
     public fun eyeSpan(frame: FaceFrame): Double? {
         val left = frame[FaceLandmark.LEFT_EYE_OUTER] ?: return null

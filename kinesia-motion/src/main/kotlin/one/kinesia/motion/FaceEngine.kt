@@ -24,6 +24,11 @@ public data class FaceRep(
     /** The side that moved less, null when both moved the same (within [FaceEngine.evenMargin]). */
     val weaker: BodySide?,
     val duration: Double,
+    /**
+     * A hand was over the face during the rep: the patient helped the weak side. It counts as done, but
+     * its numbers aren't the face's own movement, so it stays out of [FaceEngine.averageSymmetry].
+     */
+    val assisted: Boolean = false,
 )
 
 /** What happened on this frame. The app reacts (voice, UI). */
@@ -37,6 +42,9 @@ public sealed interface FaceEvent {
 
     /** The face came into view or left it. */
     public data class FaceVisibilityChanged(val visible: Boolean) : FaceEvent
+
+    /** A hand came over the face (true) or left it (false). Reps meanwhile are marked assisted. */
+    public data class HandOverFaceChanged(val covered: Boolean) : FaceEvent
 }
 
 /**
@@ -47,6 +55,7 @@ public sealed interface FaceEvent {
  * 2. A movement starts when either side passes `movement.low` and is over when both are back under it.
  *    It counts when the stronger side passed `movement.high`.
  * 3. Frames with the head turned or tilted are skipped.
+ * 4. A rep with a hand over the face at any point is marked assisted.
  */
 public class FaceEngine(movement: FaceMovement) {
     public var movement: FaceMovement = movement
@@ -73,6 +82,8 @@ public class FaceEngine(movement: FaceMovement) {
         private set
     public var isFaceVisible: Boolean = false
         private set
+    public var isHandOverFace: Boolean = false
+        private set
 
     private val restLeft = mutableListOf<Double>()
     private val restRight = mutableListOf<Double>()
@@ -82,9 +93,11 @@ public class FaceEngine(movement: FaceMovement) {
     private var peakLeft = 0.0
     private var peakRight = 0.0
     private var frames = 0
+    private var assisted = false
 
-    /** Mean symmetry of the counted movements, null before the first one. */
-    public val averageSymmetry: Double? get() = if (reps.isEmpty()) null else reps.sumOf { it.symmetry } / reps.size
+    /** Mean symmetry of the unassisted reps, null before the first one. */
+    public val averageSymmetry: Double?
+        get() = reps.filter { !it.assisted }.takeIf { it.isNotEmpty() }?.let { own -> own.sumOf { it.symmetry } / own.size }
 
     /** Switch movement. Each movement reads a different signal, so its rest is learned again. */
     public fun configure(movement: FaceMovement) {
@@ -111,6 +124,10 @@ public class FaceEngine(movement: FaceMovement) {
         if (!visible) {
             current = null
             return events
+        }
+        if (frame.isHandOverFace != isHandOverFace) {
+            isHandOverFace = frame.isHandOverFace
+            events += FaceEvent.HandOverFaceChanged(frame.isHandOverFace)
         }
 
         val turned = abs(Face.turn(frame) ?: 0.0) > maximumTurn || (Face.tilt(frame) ?: 0.0) > maximumTilt
@@ -155,6 +172,7 @@ public class FaceEngine(movement: FaceMovement) {
         }
         if (!inRep) return events
         frames += 1
+        if (frame.isHandOverFace) assisted = true
         peakLeft = max(peakLeft, dl)
         peakRight = max(peakRight, dr)
 
@@ -164,7 +182,7 @@ public class FaceEngine(movement: FaceMovement) {
                 val weakerPeak = max(0.0, min(peakLeft, peakRight))
                 val weaker = if (stronger - weakerPeak <= evenMargin * stronger) null
                 else if (peakLeft < peakRight) BodySide.LEFT else BodySide.RIGHT
-                val rep = FaceRep(peakLeft, peakRight, 100 * weakerPeak / stronger, weaker, frame.timestamp - repStart)
+                val rep = FaceRep(peakLeft, peakRight, 100 * weakerPeak / stronger, weaker, frame.timestamp - repStart, assisted)
                 reps += rep
                 events += FaceEvent.RepCompleted(rep)
             }
@@ -178,5 +196,6 @@ public class FaceEngine(movement: FaceMovement) {
         peakLeft = 0.0
         peakRight = 0.0
         frames = 0
+        assisted = false
     }
 }
