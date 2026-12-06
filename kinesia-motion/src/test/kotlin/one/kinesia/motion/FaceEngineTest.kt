@@ -164,9 +164,27 @@ class FaceEngineTest {
         assertEquals(frame[FaceLandmark.NOSE_TIP], swapped[FaceLandmark.NOSE_TIP])
     }
 
+    /** The sheet's movements read from per-side coefficients: a weak left side shows up in each. */
+    @Test
+    fun sheetMovementsShowTheWeakerSide() {
+        val shape = listOf(0.0, 0.3, 0.6, 0.9, 1.0, 1.0, 1.0, 1.0, 0.9, 0.6, 0.3, 0.0)
+        for (movement in listOf(FaceLibrary.browDown, FaceLibrary.upperLipRaise, FaceLibrary.closedSmile,
+            FaceLibrary.lowerLipDown, FaceLibrary.pout, FaceLibrary.lipPress)) {
+            val signal = movement.signal as FaceSignal.Blendshape
+            val engine = FaceEngine(movement)
+            val frames = (0 until 30).map { face(it / 30.0, mapOf(signal.left to 0.02, signal.right to 0.02)) }.toMutableList()
+            shape.forEachIndexed { i, k -> frames += face(1 + i / 30.0, mapOf(signal.left to 0.02 + k * 0.2, signal.right to 0.02 + k * 0.6)) }
+            frames.forEach { engine.process(it) }
+            val rep = assertNotNull(engine.reps.firstOrNull(), movement.id)
+            assertTrue(abs(rep.symmetry - 33.3) < 1, movement.id)
+            assertEquals(BodySide.LEFT, rep.weaker, movement.id)
+        }
+    }
+
     @Test fun libraryIdsAreUnique() {
         val ids = FaceLibrary.all.map { it.id }
         assertEquals(ids.size, ids.toSet().size)
+        assertEquals(11, FaceLibrary.all.size)
         assertEquals(FaceLibrary.smile, FaceLibrary.movement("face.smile"))
     }
 }

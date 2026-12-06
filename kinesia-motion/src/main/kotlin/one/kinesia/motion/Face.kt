@@ -165,7 +165,7 @@ public object FaceLibrary {
     public val browRaise: FaceMovement =
         FaceMovement("face.browRaise", FaceSignal.Blendshape("browOuterUpLeft", "browOuterUpRight"), 0.15, 0.4)
 
-    /** Close the eyes gently. Read as a change from rest: the blink coefficient has a per-side bias. */
+    /** Close the eyes (tightly, as the physio's sheet asks). Read as a change from rest: the blink coefficient has a per-side bias. */
     public val eyeClosure: FaceMovement =
         FaceMovement("face.eyeClosure", FaceSignal.Blendshape("eyeBlinkLeft", "eyeBlinkRight"), 0.15, 0.35)
 
@@ -194,7 +194,39 @@ public object FaceLibrary {
         0.015, 0.03,
     )
 
-    public val all: List<FaceMovement> = listOf(browRaise, eyeClosure, smile, noseWrinkle, lipPucker)
+    // The rest of a Bell's palsy home sheet (physio's sheet, 5/12/26), read from MediaPipe's per-side
+    // expression coefficients. Thresholds are provisional: set above the resting noise of a patient
+    // video, not yet checked against a healthy face doing each one. Same as KinesiaMotion for iOS 0.9.0.
+
+    /** Frown: pull the eyebrows down and together. */
+    public val browDown: FaceMovement =
+        FaceMovement("face.browDown", FaceSignal.Blendshape("browDownLeft", "browDownRight"), 0.15, 0.35)
+
+    /** Raise the upper lip, showing the upper teeth. */
+    public val upperLipRaise: FaceMovement =
+        FaceMovement("face.upperLipRaise", FaceSignal.Blendshape("mouthUpperUpLeft", "mouthUpperUpRight"), 0.15, 0.35)
+
+    /** Smile with the lips closed. Same coefficient as [smile], kept apart so the physio sees each. */
+    public val closedSmile: FaceMovement =
+        FaceMovement("face.closedSmile", FaceSignal.Blendshape("mouthSmileLeft", "mouthSmileRight"), 0.12, 0.3)
+
+    /** Show the lower teeth: pull the lower lip down. */
+    public val lowerLipDown: FaceMovement =
+        FaceMovement("face.lowerLipDown", FaceSignal.Blendshape("mouthLowerDownLeft", "mouthLowerDownRight"), 0.15, 0.35)
+
+    /** Pout: turn the mouth corners down. */
+    public val pout: FaceMovement =
+        FaceMovement("face.pout", FaceSignal.Blendshape("mouthFrownLeft", "mouthFrownRight"), 0.1, 0.25)
+
+    /** Press the lips together. */
+    public val lipPress: FaceMovement =
+        FaceMovement("face.lipPress", FaceSignal.Blendshape("mouthPressLeft", "mouthPressRight"), 0.1, 0.25)
+
+    /** In session order: top of the face to the bottom. */
+    public val all: List<FaceMovement> = listOf(
+        browRaise, browDown, eyeClosure, noseWrinkle, smile, closedSmile,
+        upperLipRaise, lowerLipDown, pout, lipPucker, lipPress,
+    )
 
     public fun movement(id: String): FaceMovement? = all.firstOrNull { it.id == id }
 }
