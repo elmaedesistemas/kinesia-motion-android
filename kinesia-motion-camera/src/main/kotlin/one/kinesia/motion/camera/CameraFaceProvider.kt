@@ -31,6 +31,8 @@ import java.util.concurrent.Executors
  * - The camera turns on when someone collects [faces] and off when they stop.
  * - Front camera: frames are mirrored like the preview and sides swapped back here, so points line
  *   up with the preview and frames carry the patient's real left/right.
+ * - Frames say whether a hand is over the face ([FaceFrame.isHandOverFace]); pass a null
+ *   [handModelAssetPath] to skip that check.
  * - Pass [previewSurface] to show the live image. One collection at a time; the app asks for CAMERA first.
  */
 public class CameraFaceProvider(
@@ -39,6 +41,7 @@ public class CameraFaceProvider(
     public val camera: CameraPoseProvider.Camera = CameraPoseProvider.Camera.FRONT,
     private val previewSurface: Preview.SurfaceProvider? = null,
     private val modelAssetPath: String = DEFAULT_FACE_MODEL,
+    private val handModelAssetPath: String? = DEFAULT_HAND_MODEL,
 ) : FaceProvider {
 
     private val context = context.applicationContext
@@ -46,7 +49,7 @@ public class CameraFaceProvider(
     override fun faces(): Flow<FaceFrame> = callbackFlow {
         val analysisThread = Executors.newSingleThreadExecutor()
         val mainThread = ContextCompat.getMainExecutor(context)
-        val detector = FaceDetector(context, modelAssetPath)
+        val detector = FaceDetector(context, modelAssetPath, handModelAssetPath)
         val mirrored = camera == CameraPoseProvider.Camera.FRONT
 
         val analysis = ImageAnalysis.Builder()

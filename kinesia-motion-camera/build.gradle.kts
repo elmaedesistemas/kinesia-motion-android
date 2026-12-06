@@ -72,7 +72,20 @@ val downloadFaceModel by tasks.registering {
         URI(url).toURL().openStream().use { input -> file.outputStream().use { input.copyTo(it) } }
     }
 }
-tasks.named("preBuild") { dependsOn(downloadPoseModel, downloadFaceModel) }
+// The hand model, to notice a hand over the face (the patient helping the weak side): those reps aren't measured.
+val downloadHandModel by tasks.registering {
+    val model = "hand_landmarker.task"
+    val url = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/latest/$model"
+    val target = layout.projectDirectory.file("src/main/assets/$model")
+    outputs.file(target)
+    doLast {
+        val file = target.asFile
+        if (file.exists()) return@doLast
+        file.parentFile.mkdirs()
+        URI(url).toURL().openStream().use { input -> file.outputStream().use { input.copyTo(it) } }
+    }
+}
+tasks.named("preBuild") { dependsOn(downloadPoseModel, downloadFaceModel, downloadHandModel) }
 
 afterEvaluate {
     publishing {

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0 · 2026-12-06
+
+- `CameraFaceProvider` now fills `FaceFrame.isHandOverFace`: MediaPipe's Hand Landmarker runs on one
+  frame in three, and a hand with at least 3 of its 21 points inside the face's box counts as over the
+  face (same rule as the iOS app). The hand model (`hand_landmarker.task`, about 7.8 MB) ships in the
+  AAR like the pose and face models. Pass `handModelAssetPath = null` to skip the check; a model that
+  fails to load also leaves it false.
+
 ## 0.6.0 · 2026-12-06
 
 Fixes from a recording of a patient with a left Bell's palsy doing the five movements (5/12/26). Same API and thresholds as KinesiaMotion for iOS 0.8.0.
