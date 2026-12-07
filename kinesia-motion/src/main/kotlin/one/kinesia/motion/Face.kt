@@ -22,6 +22,9 @@ import kotlin.math.hypot
  *   [FaceLandmark.used] lists need to be there.
  * - [blendshapes]: expression coefficients 0..1 by ARKit/MediaPipe name (`mouthSmileLeft`…), where
  *   "Left" is the patient's left.
+ * - [mesh]: every mesh point (0..477) as the detector saw it, for drawing a mask. Never swapped:
+ *   it stays in the image's own sides. Empty when the provider doesn't give it. The engine ignores it.
+ * - [imageSize]: size of the image the points are in, so a mask can be placed over the preview.
  * - No points means no face in view.
  */
 public data class FaceFrame(
@@ -34,6 +37,8 @@ public data class FaceFrame(
      * marked assisted and left out of the symmetry. Providers that can't tell leave it false.
      */
     val isHandOverFace: Boolean = false,
+    val mesh: Map<Int, Point> = emptyMap(),
+    val imageSize: Size? = null,
 ) {
     val isEmpty: Boolean get() = points.isEmpty()
 
@@ -54,6 +59,8 @@ public data class FaceFrame(
         },
         timestamp = timestamp,
         isHandOverFace = isHandOverFace,
+        mesh = mesh,
+        imageSize = imageSize,
     )
 }
 

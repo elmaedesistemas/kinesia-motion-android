@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.0 · 2026-12-07
+
+The whole face mesh, for drawing a mask like iOS does:
+
+- `FaceFrame.mesh`: every point (0..477) as the detector saw it, never side-swapped. Empty from
+  providers that don't give it; `FaceEngine` ignores it.
+- `FaceFrame.imageSize`: size of the image the points are in, so a mask lands on the preview.
+- `FaceMesh` (kinesia-motion-camera): MediaPipe's connections (tesselation, face oval, eyes,
+  eyebrows, lips, irises) as pairs of indices.
+
 ## 0.8.0 · 2026-12-06
 
 The rest of a Bell's palsy home exercise sheet (physio's sheet, 5/12/26), so the app can run it whole. Same as KinesiaMotion for iOS 0.9.0:

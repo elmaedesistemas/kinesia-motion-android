@@ -23,6 +23,7 @@ import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarker
 import one.kinesia.motion.FaceFrame
 import one.kinesia.motion.FaceLandmark
 import one.kinesia.motion.Point
+import one.kinesia.motion.Size
 
 /** The face model bundled with this module. */
 public const val DEFAULT_FACE_MODEL: String = "face_landmarker.task"
@@ -31,8 +32,8 @@ public const val DEFAULT_FACE_MODEL: String = "face_landmarker.task"
 public const val DEFAULT_HAND_MODEL: String = "hand_landmarker.task"
 
 /**
- * MediaPipe Face Landmarker in video mode. Copies the mesh points [FaceLandmark.used] lists and all
- * 52 blendshapes. Not thread-safe: use it from one thread and [close] it there.
+ * MediaPipe Face Landmarker in video mode. Copies the mesh points [FaceLandmark.used] lists, all
+ * 52 blendshapes and, for drawing, the whole mesh and the image size. Not thread-safe: use it from one thread and [close] it there.
  *
  * [handModelAssetPath]: null, or a model that fails to load, leaves [FaceFrame.isHandOverFace] false.
  */
@@ -75,16 +76,16 @@ internal class FaceDetector(context: Context, modelAssetPath: String, handModelA
         val image = BitmapImageBuilder(bitmap).build()
         val result = landmarker.detectForVideo(image, timestampMs)
         val timestamp = timestampMs / 1000.0
-        val mesh = result.faceLandmarks().firstOrNull() ?: return FaceFrame(emptyMap(), timestamp = timestamp)
         val width = bitmap.width.toDouble()
         val height = bitmap.height.toDouble()
-        val points = FaceLandmark.used.filter { it < mesh.size }.associateWith {
-            Point(mesh[it].x() * width, mesh[it].y() * height)
-        }
+        val mesh = result.faceLandmarks().firstOrNull()
+            ?: return FaceFrame(emptyMap(), timestamp = timestamp, imageSize = Size(width, height))
+        val all = mesh.indices.associateWith { Point(mesh[it].x() * width, mesh[it].y() * height) }
+        val points = FaceLandmark.used.filter { it < mesh.size }.associateWith { all.getValue(it) }
         val blendshapes = result.faceBlendshapes().orElse(null)?.firstOrNull().orEmpty()
             .associate { it.categoryName() to it.score().toDouble() }
         if (frameCount++ % HAND_EVERY == 0) handOverFace = isHandOverFace(image, timestampMs, mesh)
-        val frame = FaceFrame(points, blendshapes, timestamp, isHandOverFace = handOverFace)
+        val frame = FaceFrame(points, blendshapes, timestamp, isHandOverFace = handOverFace, mesh = all, imageSize = Size(width, height))
         return if (mirrored) frame.swappingSides() else frame
     }
 
