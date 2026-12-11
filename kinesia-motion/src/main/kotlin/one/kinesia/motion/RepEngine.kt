@@ -33,6 +33,14 @@ public class RepEngine(
     public var clearConfidence: Double = 0.5
     /** Least share of a rep's frames that must be seen clearly. */
     public var minimumClearShare: Double = 0.3
+    /**
+     * The placement problem the patient has right now, set before each [process] by whoever checks
+     * the placement ([MotionSession] does). Only [SetupIssue.TURN_SIDEWAYS] and [SetupIssue.FACE_CAMERA]
+     * matter here: standing the wrong way spoils the angle, so a rep done like that is rejected.
+     */
+    public var viewIssue: SetupIssue? = null
+    /** Share of a rep's frames that may be done standing the wrong way before it's rejected. */
+    public var wrongViewTolerance: Double = 0.5
 
     public var value: Double? = null
         private set
@@ -73,6 +81,8 @@ public class RepEngine(
     private var lastFrameTime: Double? = null
     private var longestGap = 0.0
     private var clearFrames = 0
+    private var wrongViewFrames = 0
+    private var lastViewIssue: SetupIssue? = null
 
     public fun process(pose: Pose): List<MotionEvent> {
         val raw = definition.primary.value(pose, side, preferring = space) ?: return emptyList()
@@ -125,6 +135,7 @@ public class RepEngine(
                     peakVelocity = maxVelocity,
                     confidence = averageConfidence(),
                     lostTracking = trackingLost(),
+                    viewIssue = wrongView(),
                 ),
             )
         }
@@ -166,6 +177,7 @@ public class RepEngine(
             frames = 0
             faultFrames.clear()
             clearFrames = if ((confidence ?: 1.0) >= clearConfidence) 1 else 0
+            wrongViewFrames = 0
         }
 
         frames += 1
@@ -189,6 +201,7 @@ public class RepEngine(
                     peakVelocity = maxVelocity,
                     confidence = averageConfidence(),
                     lostTracking = trackingLost(),
+                    viewIssue = wrongView(),
                 ),
             )
         }
@@ -214,6 +227,8 @@ public class RepEngine(
         lastFrameTime = time
         longestGap = 0.0
         clearFrames = 0
+        wrongViewFrames = 0
+        lastViewIssue = null
     }
 
     /** Per-frame bookkeeping for the rep's metrics. */
@@ -222,6 +237,10 @@ public class RepEngine(
         lastFrameTime = time
         // A source without confidences (recordings, tests) counts as clear.
         if ((confidence ?: 1.0) >= clearConfidence) clearFrames += 1
+        viewIssue?.takeIf { it in VIEW_ISSUES }?.let {
+            wrongViewFrames += 1
+            lastViewIssue = it
+        }
         if (value > repPeak) {
             repPeak = value
             peakTime = time
@@ -238,6 +257,10 @@ public class RepEngine(
         frames < minimumFramesPerRep ||
             longestGap > maximumGap ||
             clearFrames < minimumClearShare * max(frames, 1)
+
+    /** The wrong-way placement seen for more than [wrongViewTolerance] of the rep, if any. */
+    private fun wrongView(): SetupIssue? =
+        lastViewIssue?.takeIf { wrongViewFrames > wrongViewTolerance * max(frames, 1) }
 
     private fun averageConfidence(): Double? =
         if (confidenceFrames > 0) confidenceSum / confidenceFrames else null
@@ -272,12 +295,14 @@ public class RepEngine(
         confidence = null
         previousTime = null
         velocity = 0.0
+        wrongViewFrames = 0
+        lastViewIssue = null
     }
 
     private fun checkForm(pose: Pose): List<MotionEvent> {
         val events = mutableListOf<MotionEvent>()
         for (rule in definition.rules) {
-            val broken = rule.isBroken(pose, side, space) ?: continue
+            val broken = rule.isBroken(pose, side, space, minConfidence = clearConfidence) ?: continue
             val feedback = rule.feedback
 
             if (broken) {
@@ -295,3 +320,6 @@ public class RepEngine(
         return events
     }
 }
+
+/** Placement problems that spoil the angle itself (not just the framing). */
+private val VIEW_ISSUES = setOf(SetupIssue.TURN_SIDEWAYS, SetupIssue.FACE_CAMERA)

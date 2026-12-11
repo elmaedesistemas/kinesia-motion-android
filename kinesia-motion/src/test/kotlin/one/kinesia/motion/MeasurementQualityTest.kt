@@ -50,6 +50,13 @@ class SetupCheckTest {
         assertTrue(SetupIssue.MOVE_CLOSER in check.issues(pose, ExerciseLibrary.elbowFlexion, BodySide.RIGHT))
     }
 
+    /** Seen on device (9/12/26): "step back" with the whole arm in view, the hips at the bottom edge. */
+    @Test fun aFormRuleJointAtTheEdgeIsNotAFramingIssue() {
+        // The hips sit at y = 400, inside the bottom margin of a 405 px tall image; the arm is well inside.
+        val pose = placedPose(imageSize = Size(480.0, 405.0))
+        assertFalse(SetupIssue.STEP_BACK in check.issues(pose, ExerciseLibrary.shoulderFlexion, BodySide.RIGHT))
+    }
+
     @Test fun jointAtTheEdge() {
         // The right wrist sits at y = 380, inside the bottom margin of a 385 px tall image.
         val pose = placedPose(imageSize = Size(480.0, 385.0))

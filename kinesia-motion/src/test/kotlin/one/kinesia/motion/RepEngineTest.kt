@@ -93,6 +93,40 @@ class RepEngineTest {
         assertEquals(false, engine.reps.first().lostTracking)
     }
 
+    /** Seen on device (9/12/26): elbow flexion facing the camera, waving the hand counted 31 reps. */
+    @Test fun repDoneStandingTheWrongWayDoesNotCount() {
+        val engine = makeEngine()
+        engine.viewIssue = SetupIssue.TURN_SIDEWAYS
+        oneRep(130.0).forEach { engine.process(it) }
+        assertEquals(0, engine.count)
+        assertEquals(SetupIssue.TURN_SIDEWAYS, engine.rejected.first().viewIssue)
+    }
+
+    @Test fun framingIssuesDoNotRejectReps() {
+        val engine = makeEngine()
+        engine.viewIssue = SetupIssue.STEP_BACK
+        oneRep(130.0).forEach { engine.process(it) }
+        assertEquals(1, engine.count)
+        assertNull(engine.reps.first().viewIssue)
+    }
+
+    /** Seen on device (9/12/26): a fast arm blurs the wrist, and the guessed wrist read as a bent elbow. */
+    @Test fun formIsNotJudgedOnJointsTheDetectorIsUnsureOf() {
+        fun raise(wristConfidence: Double): RepEngine {
+            val engine = RepEngine(ExerciseLibrary.shoulderFlexion, BodySide.RIGHT).also { it.smoothing = 1.0 }
+            val up = generateSequence(0.0) { it + 10 }.takeWhile { it <= 150 }.toList()
+            (up + up.reversed().drop(1)).forEachIndexed { i, angle ->
+                val pose = elbowPose(flexion = 60.0, upperArm = angle, time = i / 24.0)
+                engine.process(pose.copy(confidence = mapOf(
+                    Joint.RIGHT_SHOULDER to 0.9, Joint.RIGHT_ELBOW to 0.9, Joint.RIGHT_WRIST to wristConfidence,
+                )))
+            }
+            return engine
+        }
+        assertEquals(1, raise(wristConfidence = 0.2).count)
+        assertTrue(FormFeedback.KEEP_ELBOW_STRAIGHT in raise(wristConfidence = 0.9).rejected.first().faults)
+    }
+
     @Test fun resetStartsOver() {
         val engine = makeEngine()
         oneRep(130.0).forEach { engine.process(it) }

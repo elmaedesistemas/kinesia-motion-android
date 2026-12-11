@@ -49,7 +49,9 @@ public data class SetupCheck(
             }
         }
 
-        val points = exercise.joints(side).mapNotNull { pose[it] }
+        // Only the measured limb: a form rule's joint (the hip of "keep your trunk upright") near the
+        // edge doesn't spoil the angle, and "step back so your whole limb is in view" would be wrong.
+        val points = exercise.primary.joints(side).mapNotNull { pose[it] }
         val size = pose.imageSize
         if (size != null && size.width > 0 && size.height > 0 && points.size > 1) {
             val xs = points.map { it.x }

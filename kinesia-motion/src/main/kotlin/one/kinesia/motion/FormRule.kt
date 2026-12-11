@@ -26,8 +26,14 @@ public data class FormRule(
     @Serializable(with = RangeSerializer::class)
     val allowed: ClosedFloatingPointRange<Double>,
 ) {
-    /** null when the joints aren't visible (we don't punish what we can't see). */
-    internal fun isBroken(pose: Pose, side: BodySide, space: MeasureSpace? = null): Boolean? {
+    /**
+     * null when the joints aren't visible or the detector isn't sure of them (below [minConfidence]):
+     * we don't punish what we can't see. A fast arm blurs the wrist, and a wrist guessed in the
+     * wrong place reads as a bent elbow.
+     */
+    internal fun isBroken(pose: Pose, side: BodySide, space: MeasureSpace? = null, minConfidence: Double = 0.0): Boolean? {
+        val confidence = pose.confidence(measure.joints(side))
+        if (confidence != null && confidence < minConfidence) return null
         val value = measure.value(pose, side, preferring = space) ?: return null
         return value !in allowed
     }

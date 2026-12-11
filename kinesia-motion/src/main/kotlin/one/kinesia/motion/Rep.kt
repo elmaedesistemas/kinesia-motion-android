@@ -22,8 +22,14 @@ public data class Rep(
      * unclear frames), so its form couldn't be checked. Such a rep is rejected.
      */
     val lostTracking: Boolean = false,
+    /**
+     * The patient stood the wrong way for most of the rep: facing the camera in a side-view
+     * exercise ([SetupIssue.TURN_SIDEWAYS]) or sideways in a front-view one ([SetupIssue.FACE_CAMERA]).
+     * The angle can't be read that way, so such a rep is rejected. null = stood right.
+     */
+    val viewIssue: SetupIssue? = null,
 ) {
-    val isClean: Boolean get() = faults.isEmpty() && !lostTracking
+    val isClean: Boolean get() = faults.isEmpty() && !lostTracking && viewIssue == null
 
     /** From the peak back to rest. 0 for holds. */
     val returnDuration: Double get() = max(0.0, duration - riseDuration)

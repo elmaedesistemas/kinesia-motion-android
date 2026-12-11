@@ -111,6 +111,8 @@ public class MotionSession(
             val events = mutableListOf<MotionEvent>()
             events += updateVisibility(pose)
             events += updateSetup(pose)
+            // Standing the wrong way spoils the angle: the engine rejects reps done like that.
+            engine.viewIssue = snap.setupIssues.firstOrNull { it == SetupIssue.TURN_SIDEWAYS || it == SetupIssue.FACE_CAMERA }
             events += engine.process(pose)
 
             snap = snap.copy(

@@ -12,6 +12,11 @@ import one.kinesia.motion.Measure.Tilt
  * Each exercise is data, not code: adding one never touches the engine.
  */
 public object ExerciseLibrary {
+    /**
+     * Elbow bend (degrees) the shoulder exercises still take as a straight arm. The camera reads an
+     * arm moving fast with ~10° of noise at the elbow, so 25° flagged straight arms as bent.
+     */
+    private const val ELBOW_STRAIGHT_TOLERANCE = 35.0
 
     /**
      * Elbow flexion, standing, seen from the side.
@@ -59,7 +64,7 @@ public object ExerciseLibrary {
         kind = Kind.Reps(low = 30.0, high = 90.0),
         primary = FromVertical("shoulder", "elbow"),
         rules = listOf(
-            FormRule(FormFeedback.KEEP_ELBOW_STRAIGHT, Flexion("shoulder", "elbow", "wrist"), 0.0..25.0),
+            FormRule(FormFeedback.KEEP_ELBOW_STRAIGHT, Flexion("shoulder", "elbow", "wrist"), 0.0..ELBOW_STRAIGHT_TOLERANCE),
             FormRule(FormFeedback.KEEP_TRUNK_UPRIGHT, FromVertical("shoulder", "hip"), 0.0..15.0),
         ),
         defaultTarget = 160.0,
@@ -76,7 +81,7 @@ public object ExerciseLibrary {
         kind = Kind.Reps(low = 30.0, high = 90.0),
         primary = FromVertical("shoulder", "elbow"),
         rules = listOf(
-            FormRule(FormFeedback.KEEP_ELBOW_STRAIGHT, Flexion("shoulder", "elbow", "wrist"), 0.0..25.0),
+            FormRule(FormFeedback.KEEP_ELBOW_STRAIGHT, Flexion("shoulder", "elbow", "wrist"), 0.0..ELBOW_STRAIGHT_TOLERANCE),
             FormRule(FormFeedback.KEEP_SHOULDERS_LEVEL, Tilt("shoulder", "opposite.shoulder"), 0.0..15.0),
             FormRule(FormFeedback.KEEP_TRUNK_UPRIGHT, FromVertical("shoulder", "hip"), 0.0..15.0),
         ),
@@ -95,7 +100,7 @@ public object ExerciseLibrary {
         kind = Kind.Reps(low = 15.0, high = 30.0),
         primary = FromVertical("shoulder", "elbow"),
         rules = listOf(
-            FormRule(FormFeedback.KEEP_ELBOW_STRAIGHT, Flexion("shoulder", "elbow", "wrist"), 0.0..25.0),
+            FormRule(FormFeedback.KEEP_ELBOW_STRAIGHT, Flexion("shoulder", "elbow", "wrist"), 0.0..ELBOW_STRAIGHT_TOLERANCE),
             FormRule(FormFeedback.KEEP_TRUNK_UPRIGHT, FromVertical("shoulder", "hip"), 0.0..15.0),
         ),
         defaultTarget = 50.0,
