@@ -29,12 +29,33 @@ public data class FaceRep(
      * its numbers aren't the face's own movement, so it stays out of [FaceEngine.averageSymmetry].
      */
     val assisted: Boolean = false,
+    /**
+     * Guided attempts only: neither side moved past the noise (`movement.low`), so there is no symmetry
+     * to tell ([symmetry] is 0, [weaker] null). It is still a result: each side's movement is kept as
+     * measured, 0 or below included. It stays out of [FaceEngine.averageSymmetry].
+     */
+    val isStill: Boolean = false,
+)
+
+/**
+ * Timing of guided attempts: the patient moves when told and relaxes when told, and each attempt is
+ * measured whatever it reached. For a test, where a weak side that barely moves is the result and not
+ * a missed rep.
+ */
+public data class FaceGuide(
+    /** Seconds to move (the instruction is spoken at the start). */
+    val move: Double = 4.0,
+    /** Seconds to relax before the next attempt. */
+    val relax: Double = 3.0,
 )
 
 /** What happened on this frame. The app reacts (voice, UI). */
 public sealed interface FaceEvent {
     /** The rest was learned: movements count from now on. */
     public data object RestReady : FaceEvent
+
+    /** Guided attempts: move now. The attempt ends with [RepCompleted] after [FaceGuide.move]. */
+    public data object AttemptStarted : FaceEvent
     public data class RepCompleted(val rep: FaceRep) : FaceEvent
 
     /** The head turned or tilted too much (true) or faces the camera again (false). Turned frames are skipped. */
@@ -56,10 +77,17 @@ public sealed interface FaceEvent {
  *    It counts when the stronger side passed `movement.high`.
  * 3. Frames with the head turned or tilted are skipped.
  * 4. A rep with a hand over the face at any point is marked assisted.
+ *
+ * With a [guide], step 2 changes: there are no thresholds. Attempts follow the clock (move, relax,
+ * move…) and each one keeps each side's largest change from rest, whatever it is: 0 and negative values
+ * are results too. An attempt where neither side passed `movement.low` is [FaceRep.isStill].
  */
 public class FaceEngine(movement: FaceMovement) {
     public var movement: FaceMovement = movement
         private set
+
+    /** Guided attempts instead of counting by thresholds. Set it before the rest is learned. */
+    public var guide: FaceGuide? = null
 
     /** Frames facing the camera that make up the rest (~0.7 s at 30 FPS). */
     public var restFrames: Int = 20
@@ -94,10 +122,12 @@ public class FaceEngine(movement: FaceMovement) {
     private var peakRight = 0.0
     private var frames = 0
     private var assisted = false
+    /** Guided: when the next attempt starts (camera time). */
+    private var nextAttempt: Double? = null
 
     /** Mean symmetry of the unassisted reps, null before the first one. */
     public val averageSymmetry: Double?
-        get() = reps.filter { !it.assisted }.takeIf { it.isNotEmpty() }?.let { own -> own.sumOf { it.symmetry } / own.size }
+        get() = reps.filter { !it.assisted && !it.isStill }.takeIf { it.isNotEmpty() }?.let { own -> own.sumOf { it.symmetry } / own.size }
 
     /** Switch movement. Each movement reads a different signal, so its rest is learned again. */
     public fun configure(movement: FaceMovement) {
@@ -106,6 +136,7 @@ public class FaceEngine(movement: FaceMovement) {
         restRight.clear()
         rest = null
         isRestReady = false
+        nextAttempt = null
         resetRep()
         reps.clear()
         current = null
@@ -153,6 +184,7 @@ public class FaceEngine(movement: FaceMovement) {
                 if (l != null && r != null) {
                     this.rest = l to r
                     isRestReady = true
+                    nextAttempt = frame.timestamp
                     events += FaceEvent.RestReady
                 }
             }
@@ -163,6 +195,7 @@ public class FaceEngine(movement: FaceMovement) {
         val dl = left - rest.first
         val dr = right - rest.second
         current = dl to dr
+        guide?.let { return events + attempt(frame, dl, dr, it) }
         val active = max(dl, dr)
 
         // 3. Count.
@@ -189,6 +222,46 @@ public class FaceEngine(movement: FaceMovement) {
             resetRep()
         }
         return events
+    }
+
+    /** Guided: start, measure and end attempts by the clock. */
+    private fun attempt(frame: FaceFrame, dl: Double, dr: Double, guide: FaceGuide): List<FaceEvent> {
+        val events = mutableListOf<FaceEvent>()
+        if (!inRep) {
+            if (frame.timestamp < (nextAttempt ?: frame.timestamp)) return events
+            inRep = true
+            repStart = frame.timestamp
+            peakLeft = Double.NEGATIVE_INFINITY
+            peakRight = Double.NEGATIVE_INFINITY
+            events += FaceEvent.AttemptStarted
+        }
+        frames += 1
+        if (frame.isHandOverFace) assisted = true
+        peakLeft = max(peakLeft, dl)
+        peakRight = max(peakRight, dr)
+
+        val duration = frame.timestamp - repStart
+        if (duration < guide.move) return events
+        // Too few frames facing the camera (head turned, face lost): measure it again.
+        if (frames >= minimumFrames) {
+            val rep = guidedRep(duration)
+            reps += rep
+            events += FaceEvent.RepCompleted(rep)
+        }
+        resetRep()
+        nextAttempt = frame.timestamp + guide.relax
+        return events
+    }
+
+    private fun guidedRep(duration: Double): FaceRep {
+        val stronger = max(peakLeft, peakRight)
+        if (stronger < movement.low) {
+            return FaceRep(peakLeft, peakRight, 0.0, null, duration, assisted, isStill = true)
+        }
+        val weakerPeak = max(0.0, min(peakLeft, peakRight))
+        val weaker = if (stronger - weakerPeak <= evenMargin * stronger) null
+        else if (peakLeft < peakRight) BodySide.LEFT else BodySide.RIGHT
+        return FaceRep(peakLeft, peakRight, min(100.0, 100 * weakerPeak / stronger), weaker, duration, assisted)
     }
 
     private fun resetRep() {

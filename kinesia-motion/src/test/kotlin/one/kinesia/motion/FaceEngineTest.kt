@@ -9,9 +9,12 @@
 
 package one.kinesia.motion
 
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -186,5 +189,72 @@ class FaceEngineTest {
         assertEquals(ids.size, ids.toSet().size)
         assertEquals(11, FaceLibrary.all.size)
         assertEquals(FaceLibrary.smile, FaceLibrary.movement("face.smile"))
+    }
+
+    // Guided attempts (symmetry test)
+
+    /** A guided engine that just learned its rest (20 frames): the first attempt starts on the next frame. */
+    private fun guided() = FaceEngine(FaceLibrary.smile).apply {
+        guide = FaceGuide(move = 1.0, relax = 0.5)
+        (0 until 20).forEach { process(smile(it / 30.0, 0.02, 0.02)) }
+    }
+
+    /** One attempt from [start], 1 s long, rising to (left, right) and back. */
+    private fun FaceEngine.attempt(start: Double, left: Double, right: Double): List<FaceEvent> =
+        (0..31).flatMap { i ->
+            val k = sin(i / 31.0 * PI)
+            process(smile(start + i / 30.0, 0.02 + k * left, 0.02 + k * right))
+        }
+
+    @Test fun guidedAttemptMeasuresASmallMovement() {
+        val engine = guided()
+        // Well under `high` (0.3 for the smile): counting by thresholds would drop it.
+        val events = engine.attempt(1.0, 0.08, 0.16)
+        assertEquals(FaceEvent.AttemptStarted, events.first())
+        val rep = assertNotNull(engine.reps.firstOrNull())
+        assertFalse(rep.isStill)
+        assertEquals(BodySide.LEFT, rep.weaker)
+        assertTrue(abs(rep.symmetry - 50) < 5)
+    }
+
+    @Test fun guidedWeakSideThatDoesNotMoveIsZero() {
+        val engine = guided()
+        engine.attempt(1.0, -0.01, 0.4)
+        val rep = assertNotNull(engine.reps.firstOrNull())
+        assertEquals(0.0, rep.symmetry)
+        assertTrue(rep.left < 0.001)
+        assertEquals(BodySide.LEFT, rep.weaker)
+        assertEquals(0.0, engine.averageSymmetry)
+    }
+
+    @Test fun guidedAttemptWithoutMovementIsStill() {
+        val engine = guided()
+        engine.attempt(1.0, -0.02, 0.01)
+        val rep = assertNotNull(engine.reps.firstOrNull())
+        assertTrue(rep.isStill)
+        // Each side's largest change: the left only went below its rest, so it stays at about 0.
+        assertTrue(abs(rep.left) < 0.001)
+        assertNull(rep.weaker)
+        assertNull(engine.averageSymmetry)
+    }
+
+    @Test fun guidedAttemptsFollowTheClock() {
+        val engine = guided()
+        engine.attempt(1.0, 0.3, 0.3)
+        // Relaxing: no attempt starts before `relax` is over.
+        val early = engine.process(smile(2.2, 0.02, 0.02))
+        assertFalse(FaceEvent.AttemptStarted in early)
+        val next = engine.attempt(2.6, 0.3, 0.3)
+        assertEquals(FaceEvent.AttemptStarted, next.first())
+        assertEquals(2, engine.reps.size)
+    }
+
+    @Test fun guidedAttemptWithTheHeadTurnedIsDoneAgain() {
+        val engine = guided()
+        val events = engine.process(smile(1.0, 0.02, 0.02)).toMutableList()
+        (1..30).forEach { events += engine.process(smile(1 + it / 30.0, 0.3, 0.3, turn = 0.3)) }
+        events += engine.process(smile(2.1, 0.02, 0.02))
+        assertTrue(FaceEvent.AttemptStarted in events)
+        assertTrue(engine.reps.isEmpty())
     }
 }
