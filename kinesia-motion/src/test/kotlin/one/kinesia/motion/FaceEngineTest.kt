@@ -184,6 +184,28 @@ class FaceEngineTest {
         }
     }
 
+    // Counted side (rehab exercises)
+
+    /** Training the left side: the right side smiling alone doesn't count. */
+    @Test fun countedSideIgnoresTheOtherSide() {
+        val engine = FaceEngine(FaceLibrary.smile).apply { countedSide = BodySide.LEFT }
+        restThenSmile(0.2, 0.6).forEach { engine.process(it) }
+        assertTrue(engine.reps.isEmpty())
+    }
+
+    @Test fun countedSideCountsItsOwnMovement() {
+        val engine = FaceEngine(FaceLibrary.smile).apply { countedSide = BodySide.LEFT }
+        restThenSmile(0.6, 0.2).forEach { engine.process(it) }
+        val rep = assertNotNull(engine.reps.firstOrNull())
+        assertEquals(BodySide.RIGHT, rep.weaker)
+    }
+
+    @Test fun withoutCountedSideEitherSideCounts() {
+        val engine = FaceEngine(FaceLibrary.smile)
+        restThenSmile(0.2, 0.6).forEach { engine.process(it) }
+        assertEquals(1, engine.reps.size)
+    }
+
     @Test fun libraryIdsAreUnique() {
         val ids = FaceLibrary.all.map { it.id }
         assertEquals(ids.size, ids.toSet().size)
