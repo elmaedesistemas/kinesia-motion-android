@@ -22,6 +22,7 @@ class ExerciseLibraryTest {
                 "elbow.flexion", "knee.flexion.standing", "shoulder.flexion", "shoulder.abduction",
                 "hip.flexion.standing", "hip.abduction.standing", "ankle.dorsiflexion.lunge", "neck.lateralFlexion",
                 "shoulder.extension", "hip.extension.standing", "trunk.flexion", "trunk.lateralFlexion",
+                "ankle.dorsiflexion.lying", "ankle.plantarflexion.lying",
             ),
             ExerciseLibrary.all.map { it.id },
         )
@@ -109,6 +110,48 @@ class ExerciseLibraryTest {
         val r = 35 * PI / 180
         val lunge = pose.with(Joint.RIGHT_KNEE, Point(ankle.x + 200 * sin(r), ankle.y - 200 * cos(r)))
         assertTrue(isClose(ExerciseLibrary.ankleDorsiflexionLunge.primary.value(lunge, BodySide.RIGHT), 35.0))
+    }
+
+    @Test fun lyingFootReadsBothWaysFromNeutral() {
+        val cameras = listOf(0.0 to false, 35.0 to false, 90.0 to false, 0.0 to true, -20.0 to true)
+        for (foot in listOf(-40.0, -10.0, 0.0, 15.0, 25.0)) {
+            for ((roll, flipped) in cameras) {
+                val pose = lyingFootPose(foot, roll, flipped)
+                assertTrue(isClose(ExerciseLibrary.ankleDorsiflexionLying.primary.value(pose, BodySide.RIGHT), foot))
+                assertTrue(isClose(ExerciseLibrary.anklePlantarflexionLying.primary.value(pose, BodySide.RIGHT), -foot))
+            }
+        }
+    }
+
+    @Test fun lyingFootReadsTheSameIn3D() {
+        val flat = lyingFootPose(12.0)
+        val pose = flat.copy(world = flat.points.mapValues { (_, p) -> Point3(p.x / 1000, -p.y / 1000, 0.0) })
+        assertTrue(isClose(ExerciseLibrary.ankleDorsiflexionLying.primary.worldValue(pose, BodySide.RIGHT), 12.0))
+        assertTrue(isClose(ExerciseLibrary.anklePlantarflexionLying.primary.worldValue(pose, BodySide.RIGHT), -12.0))
+    }
+
+    @Test fun lyingFootCountsWithOnlyTheShinAndFootInView() {
+        // Relaxed (toes down), up to the end of the range, back past neutral, twice.
+        val trip = List(12) { -15.0 } + List(20) { 30.0 } + List(12) { -15.0 }
+        for ((exercise, sign) in listOf(ExerciseLibrary.ankleDorsiflexionLying to 1.0, ExerciseLibrary.anklePlantarflexionLying to -1.0)) {
+            val session = MotionSession(exercise, BodySide.RIGHT)
+            (trip + trip).forEachIndexed { index, value ->
+                session.process(lyingFootPose(value * sign, time = index / 24.0))
+            }
+            assertEquals(2, session.snapshot.value.repCount)
+            assertTrue(kotlin.math.abs(session.snapshot.value.best - 30) < 0.5)
+            assertTrue(session.snapshot.value.setupIssues.isEmpty())
+        }
+    }
+
+    @Test fun lyingFootNeedsTheToe() {
+        val pose = lyingFootPose(10.0).with(Joint.RIGHT_TOE, null)
+        assertNull(ExerciseLibrary.ankleDorsiflexionLying.primary.value(pose, BodySide.RIGHT))
+    }
+
+    @Test fun readsAHandWrittenLyingAnkle() {
+        val json = """[{"id":"ankle.dorsiflexion.lying","region":"ankle","view":"side","kind":{"reps":{"low":2,"high":6}},"primary":{"closing":{"from":"ankle","to":"knee","otherFrom":"heel","otherTo":"toe"}},"rules":[],"defaultTarget":20}]"""
+        assertEquals(ExerciseLibrary.ankleDorsiflexionLying, ExerciseLibrary.decode(json).first())
     }
 
     @Test fun readsAHandWrittenHold() {

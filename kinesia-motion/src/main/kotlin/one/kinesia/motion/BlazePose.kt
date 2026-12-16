@@ -25,6 +25,8 @@ public object BlazePose {
         Joint.LEFT_HIP to 23, Joint.RIGHT_HIP to 24,
         Joint.LEFT_KNEE to 25, Joint.RIGHT_KNEE to 26,
         Joint.LEFT_ANKLE to 27, Joint.RIGHT_ANKLE to 28,
+        Joint.LEFT_HEEL to 29, Joint.RIGHT_HEEL to 30,
+        Joint.LEFT_TOE to 31, Joint.RIGHT_TOE to 32,
     )
 
     /**

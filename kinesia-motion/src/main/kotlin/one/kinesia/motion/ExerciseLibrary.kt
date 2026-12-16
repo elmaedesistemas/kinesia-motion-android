@@ -3,8 +3,10 @@ package one.kinesia.motion
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import one.kinesia.motion.ExerciseDefinition.Kind
+import one.kinesia.motion.Measure.Closing
 import one.kinesia.motion.Measure.Flexion
 import one.kinesia.motion.Measure.FromVertical
+import one.kinesia.motion.Measure.Opening
 import one.kinesia.motion.Measure.Tilt
 
 /**
@@ -179,6 +181,34 @@ public object ExerciseLibrary {
         defaultTarget = 35.0,
     )
 
+    /**
+     * Ankle dorsiflexion lying down, without weight, seen from the side: the way it's taken with a
+     * goniometer. 0° is the foot square to the shin; toes toward the shin is positive.
+     * Reads the sole (heel to toe) against the shin, so only the shin and foot have to be in view
+     * and the phone's tilt doesn't matter. Between reps the foot goes back to neutral.
+     */
+    public val ankleDorsiflexionLying: ExerciseDefinition = ExerciseDefinition(
+        id = "ankle.dorsiflexion.lying",
+        region = BodyRegion.ANKLE,
+        view = CameraView.SIDE,
+        kind = Kind.Reps(low = 2.0, high = 6.0),
+        primary = Closing("ankle", "knee", otherFrom = "heel", otherTo = "toe"),
+        defaultTarget = 20.0,
+    )
+
+    /**
+     * Ankle plantarflexion lying down (toes away from the shin), seen from the side.
+     * The same lines and neutral as [ankleDorsiflexionLying], the other way.
+     */
+    public val anklePlantarflexionLying: ExerciseDefinition = ExerciseDefinition(
+        id = "ankle.plantarflexion.lying",
+        region = BodyRegion.ANKLE,
+        view = CameraView.SIDE,
+        kind = Kind.Reps(low = 10.0, high = 20.0),
+        primary = Opening("ankle", "knee", otherFrom = "heel", otherTo = "toe"),
+        defaultTarget = 45.0,
+    )
+
     // Neck
 
     /**
@@ -249,6 +279,8 @@ public object ExerciseLibrary {
         hipExtensionStanding,
         trunkFlexion,
         trunkLateralFlexion,
+        ankleDorsiflexionLying,
+        anklePlantarflexionLying,
     )
 
     public fun definition(id: String): ExerciseDefinition? = all.firstOrNull { it.id == id }

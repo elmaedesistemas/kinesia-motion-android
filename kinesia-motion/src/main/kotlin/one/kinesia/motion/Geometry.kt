@@ -21,6 +21,10 @@ internal object Geometry {
         return acos(cosine) * 180 / PI
     }
 
+    /** Angle between the directions from→to and otherFrom→otherTo, wherever they are. 0..180. */
+    fun between(from: Point, to: Point, otherFrom: Point, otherTo: Point): Double? =
+        angle(Point.ZERO, Point(to.x - from.x, to.y - from.y), Point(otherTo.x - otherFrom.x, otherTo.y - otherFrom.y))
+
     /**
      * Angle between the segment from→to and straight down.
      * 0 = pointing down, 90 = horizontal, 180 = pointing up.
@@ -54,6 +58,10 @@ internal object Geometry3D {
         val cosine = ((v1 dot v2) / (l1 * l2)).coerceIn(-1.0, 1.0)
         return acos(cosine) * 180 / PI
     }
+
+    /** Angle between the directions from→to and otherFrom→otherTo, wherever they are. 0..180. */
+    fun between(from: Point3, to: Point3, otherFrom: Point3, otherTo: Point3): Double? =
+        angle(Point3(0.0, 0.0, 0.0), to - from, otherTo - otherFrom)
 
     /**
      * Angle between the segment from→to and straight down (−y).

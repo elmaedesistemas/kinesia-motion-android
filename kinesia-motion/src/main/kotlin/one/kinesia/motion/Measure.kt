@@ -43,6 +43,33 @@ public sealed interface Measure {
     }
 
     /**
+     * How far two segments close past a right angle: 0 = square, positive = under 90° between
+     * them, negative = over. For joints whose neutral is 90°, like the ankle.
+     */
+    @Serializable
+    public data class Closing(
+        val from: LandmarkRef,
+        val to: LandmarkRef,
+        val otherFrom: LandmarkRef,
+        val otherTo: LandmarkRef,
+    ) : Measure {
+        public constructor(from: String, to: String, otherFrom: String, otherTo: String) :
+            this(LandmarkRef.of(from), LandmarkRef.of(to), LandmarkRef.of(otherFrom), LandmarkRef.of(otherTo))
+    }
+
+    /** The other way: 0 = square, positive = over 90° between them, negative = under. */
+    @Serializable
+    public data class Opening(
+        val from: LandmarkRef,
+        val to: LandmarkRef,
+        val otherFrom: LandmarkRef,
+        val otherTo: LandmarkRef,
+    ) : Measure {
+        public constructor(from: String, to: String, otherFrom: String, otherTo: String) :
+            this(LandmarkRef.of(from), LandmarkRef.of(to), LandmarkRef.of(otherFrom), LandmarkRef.of(otherTo))
+    }
+
+    /**
      * The measure in 3D when the pose has world points for every joint it needs,
      * otherwise in the image.
      */
@@ -77,6 +104,14 @@ public sealed interface Measure {
                 val pb = point(b) ?: return null
                 Geometry.tilt(pa, pb)
             }
+            is Closing -> {
+                val pf = point(from) ?: return null
+                val pt = point(to) ?: return null
+                val qf = point(otherFrom) ?: return null
+                val qt = point(otherTo) ?: return null
+                Geometry.between(pf, pt, qf, qt)?.let { 90 - it }
+            }
+            is Opening -> Closing(from, to, otherFrom, otherTo).imageValue(pose, side)?.let { -it }
         }
     }
 
@@ -102,6 +137,14 @@ public sealed interface Measure {
                 val pb = point(b) ?: return null
                 Geometry3D.tilt(pa, pb)
             }
+            is Closing -> {
+                val pf = point(from) ?: return null
+                val pt = point(to) ?: return null
+                val qf = point(otherFrom) ?: return null
+                val qt = point(otherTo) ?: return null
+                Geometry3D.between(pf, pt, qf, qt)?.let { 90 - it }
+            }
+            is Opening -> Closing(from, to, otherFrom, otherTo).worldValue(pose, side)?.let { -it }
         }
     }
 
@@ -112,6 +155,8 @@ public sealed interface Measure {
             is Flexion -> listOf(a, vertex, b)
             is FromVertical -> listOf(from, to)
             is Tilt -> listOf(a, b)
+            is Closing -> listOf(from, to, otherFrom, otherTo)
+            is Opening -> listOf(from, to, otherFrom, otherTo)
         }
         return refs.map { it.joint(side) }
     }
@@ -127,6 +172,8 @@ internal object MeasureSerializer : KeyedSerializer<Measure>("one.kinesia.motion
         is Measure.Flexion -> "flexion" to json.encodeToJsonElement(Measure.Flexion.serializer(), value)
         is Measure.FromVertical -> "fromVertical" to json.encodeToJsonElement(Measure.FromVertical.serializer(), value)
         is Measure.Tilt -> "tilt" to json.encodeToJsonElement(Measure.Tilt.serializer(), value)
+        is Measure.Closing -> "closing" to json.encodeToJsonElement(Measure.Closing.serializer(), value)
+        is Measure.Opening -> "opening" to json.encodeToJsonElement(Measure.Opening.serializer(), value)
     }
 
     override fun decodeCase(key: String, body: JsonElement, json: Json): Measure? = when (key) {
@@ -134,6 +181,8 @@ internal object MeasureSerializer : KeyedSerializer<Measure>("one.kinesia.motion
         "flexion" -> json.decodeFromJsonElement(Measure.Flexion.serializer(), body)
         "fromVertical" -> json.decodeFromJsonElement(Measure.FromVertical.serializer(), body)
         "tilt" -> json.decodeFromJsonElement(Measure.Tilt.serializer(), body)
+        "closing" -> json.decodeFromJsonElement(Measure.Closing.serializer(), body)
+        "opening" -> json.decodeFromJsonElement(Measure.Opening.serializer(), body)
         else -> null
     }
 }

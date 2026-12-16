@@ -54,6 +54,15 @@ class BlazePoseTest {
         assertEquals(Point(360.0, 400.0), pose[Joint.RIGHT_WRIST])
     }
 
+    @Test fun feetComeFromHeelAndFootIndex() {
+        val marks = landmarks(29 to BlazePose.Landmark(0.1, 0.9), 31 to BlazePose.Landmark(0.2, 0.9))
+        val pose = BlazePose.pose(marks, size, timestamp = 0.0)
+        assertEquals(Point(40.0, 720.0), pose[Joint.LEFT_HEEL])
+        assertEquals(Point(80.0, 720.0), pose[Joint.LEFT_TOE])
+        val mirror = BlazePose.pose(marks, size, timestamp = 0.0, mirrored = true)
+        assertEquals(Point(80.0, 720.0), mirror[Joint.RIGHT_TOE])
+    }
+
     @Test fun nobodyInViewIsAnEmptyPose() {
         val pose = BlazePose.pose(emptyList(), size, timestamp = 0.0)
         assertTrue(pose.points.isEmpty())

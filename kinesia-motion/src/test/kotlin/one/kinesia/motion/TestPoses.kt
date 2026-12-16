@@ -23,6 +23,30 @@ fun elbowPose(flexion: Double, upperArm: Double = 0.0, time: Double = 0.0): Pose
     )
 }
 
+/**
+ * The right shin and foot of a patient lying down, seen from the side, with nothing else in view.
+ * [foot] = degrees from neutral: positive toward the shin. [roll] turns the whole image, as a tilted
+ * phone does; [flipped] films from the other side.
+ */
+fun lyingFootPose(foot: Double, roll: Double = 0.0, flipped: Boolean = false, time: Double = 0.0): Pose {
+    val r = PI / 180
+    val sole = (90 + foot) * r // from "away from the knee" (0) through the ceiling (90) to the knee
+    fun place(x: Double, y: Double): Point {
+        val fx = if (flipped) -x else x
+        return Point(500 + fx * cos(roll * r) - y * sin(roll * r), 500 + fx * sin(roll * r) + y * cos(roll * r))
+    }
+    return Pose(
+        mapOf(
+            Joint.RIGHT_KNEE to place(-300.0, 0.0),
+            Joint.RIGHT_ANKLE to place(0.0, 0.0),
+            Joint.RIGHT_HEEL to place(30.0, 20.0),
+            Joint.RIGHT_TOE to place(30 + 150 * cos(sole), 20 - 150 * sin(sole)),
+        ),
+        time,
+        Size(1000.0, 1000.0),
+    )
+}
+
 fun isClose(value: Double?, expected: Double): Boolean =
     value != null && abs(value - expected) < 0.001
 
@@ -55,6 +79,8 @@ fun standingPose(time: Double = 0.0): Pose {
         points[Joint.hip(side)] = Point(x * 0.7, 300.0)
         points[Joint.knee(side)] = Point(x * 0.7, 500.0)
         points[Joint.ankle(side)] = Point(x * 0.7, 700.0)
+        points[Joint.heel(side)] = Point(x * 0.7 - 20, 730.0)
+        points[Joint.toe(side)] = Point(x * 0.7 + 80, 730.0)
     }
     return Pose(points, time)
 }

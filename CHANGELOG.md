@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.15.0 · 2026-12-16
+
+Ankle lying down: dorsiflexion and plantarflexion the way they're taken with a goniometer.
+
+- `Joint` gains `LEFT_HEEL`, `RIGHT_HEEL`, `LEFT_TOE` and `RIGHT_TOE`; `LandmarkRef` gains `"heel"`
+  and `"toe"`. A `when` over every `Joint` needs the new cases.
+- `Measure.Closing` and `Measure.Opening`: how far two segments are from a right angle, each way.
+- `ExerciseLibrary.ankleDorsiflexionLying` and `anklePlantarflexionLying`: the sole against the
+  shin, 0° = foot square to the shin. Only the shin and foot have to be in view.
+- Not validated against a goniometer yet.
+- Same as KinesiaMotion (iOS) 0.15.0.
+
 ## 0.14.0 · 2026-12-11
 
 Scored movement tests (movement screen): squat, single-leg squat and lunge, scored 0–100.

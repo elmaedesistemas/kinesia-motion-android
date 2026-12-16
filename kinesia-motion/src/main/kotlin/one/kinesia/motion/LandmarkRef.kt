@@ -16,7 +16,7 @@ import kotlinx.serialization.encoding.Encoder
 @Serializable(with = LandmarkRefSerializer::class)
 public data class LandmarkRef(val landmark: Landmark, val isOpposite: Boolean = false) {
     public enum class Landmark {
-        NOSE, NECK, ROOT, EYE, EAR, SHOULDER, ELBOW, WRIST, HIP, KNEE, ANKLE;
+        NOSE, NECK, ROOT, EYE, EAR, SHOULDER, ELBOW, WRIST, HIP, KNEE, ANKLE, HEEL, TOE;
 
         public val rawValue: String get() = name.lowercase()
     }
@@ -39,6 +39,8 @@ public data class LandmarkRef(val landmark: Landmark, val isOpposite: Boolean = 
             Landmark.HIP -> Joint.hip(side)
             Landmark.KNEE -> Joint.knee(side)
             Landmark.ANKLE -> Joint.ankle(side)
+            Landmark.HEEL -> Joint.heel(side)
+            Landmark.TOE -> Joint.toe(side)
         }
     }
 

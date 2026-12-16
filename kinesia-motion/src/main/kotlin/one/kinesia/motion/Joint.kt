@@ -15,11 +15,15 @@ public enum class BodySide {
     public val rawValue: String get() = serializer().descriptor.getElementName(ordinal)
 }
 
-/** The 19 landmarks a 2D body-pose detector gives us. */
+/**
+ * The 19 landmarks a 2D body-pose detector gives us, plus the heel and the tip of the foot,
+ * which only some detectors see (MediaPipe does).
+ */
 public enum class Joint {
     NOSE, LEFT_EYE, RIGHT_EYE, LEFT_EAR, RIGHT_EAR, NECK,
     LEFT_SHOULDER, RIGHT_SHOULDER, LEFT_ELBOW, RIGHT_ELBOW, LEFT_WRIST, RIGHT_WRIST,
-    ROOT, LEFT_HIP, RIGHT_HIP, LEFT_KNEE, RIGHT_KNEE, LEFT_ANKLE, RIGHT_ANKLE;
+    ROOT, LEFT_HIP, RIGHT_HIP, LEFT_KNEE, RIGHT_KNEE, LEFT_ANKLE, RIGHT_ANKLE,
+    LEFT_HEEL, RIGHT_HEEL, LEFT_TOE, RIGHT_TOE;
 
     /** Same landmark on the other side. Midline joints stay the same. */
     public val mirrored: Joint
@@ -40,6 +44,10 @@ public enum class Joint {
             RIGHT_KNEE -> LEFT_KNEE
             LEFT_ANKLE -> RIGHT_ANKLE
             RIGHT_ANKLE -> LEFT_ANKLE
+            LEFT_HEEL -> RIGHT_HEEL
+            RIGHT_HEEL -> LEFT_HEEL
+            LEFT_TOE -> RIGHT_TOE
+            RIGHT_TOE -> LEFT_TOE
             NOSE, NECK, ROOT -> this
         }
 
@@ -52,5 +60,7 @@ public enum class Joint {
         public fun hip(side: BodySide): Joint = if (side == BodySide.LEFT) LEFT_HIP else RIGHT_HIP
         public fun knee(side: BodySide): Joint = if (side == BodySide.LEFT) LEFT_KNEE else RIGHT_KNEE
         public fun ankle(side: BodySide): Joint = if (side == BodySide.LEFT) LEFT_ANKLE else RIGHT_ANKLE
+        public fun heel(side: BodySide): Joint = if (side == BodySide.LEFT) LEFT_HEEL else RIGHT_HEEL
+        public fun toe(side: BodySide): Joint = if (side == BodySide.LEFT) LEFT_TOE else RIGHT_TOE
     }
 }
