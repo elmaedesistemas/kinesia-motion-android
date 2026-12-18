@@ -81,6 +81,9 @@ fun standingPose(time: Double = 0.0): Pose {
         points[Joint.ankle(side)] = Point(x * 0.7, 700.0)
         points[Joint.heel(side)] = Point(x * 0.7 - 20, 730.0)
         points[Joint.toe(side)] = Point(x * 0.7 + 80, 730.0)
+        // The forefoot level, as the foot detector would see it.
+        points[Joint.bigToe(side)] = Point(x * 0.7 - (if (x > 0) 15 else -15), 735.0)
+        points[Joint.smallToe(side)] = Point(x * 0.7 + (if (x > 0) 15 else -15), 735.0)
     }
     return Pose(points, time)
 }

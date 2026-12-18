@@ -7,3 +7,4 @@ local.properties
 .DS_Store
 # Downloaded at build time by kinesia-motion-camera (see its build.gradle.kts).
 kinesia-motion-camera/src/main/assets/*.task
+kinesia-motion-camera/src/main/assets/*.onnx

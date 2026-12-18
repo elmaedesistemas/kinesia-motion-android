@@ -6,6 +6,7 @@ import one.kinesia.motion.ExerciseDefinition.Kind
 import one.kinesia.motion.Measure.Closing
 import one.kinesia.motion.Measure.Flexion
 import one.kinesia.motion.Measure.FromVertical
+import one.kinesia.motion.Measure.Lift
 import one.kinesia.motion.Measure.Opening
 import one.kinesia.motion.Measure.Tilt
 
@@ -209,6 +210,35 @@ public object ExerciseLibrary {
         defaultTarget = 45.0,
     )
 
+    /**
+     * Ankle inversion lying face up, knee straight, the phone at the feet looking at the soles.
+     * Reads the forefoot (small toe to big toe) against the line of the knees: 0° is the forefoot
+     * level with the knees, positive is the big toe rising (the sole turning in).
+     * Needs the big and small toe, which only a foot detector gives (see [RTMPoseFoot]).
+     * Targets are provisional until a physio compares them with a goniometer.
+     */
+    public val ankleInversionLying: ExerciseDefinition = ExerciseDefinition(
+        id = "ankle.inversion.lying",
+        region = BodyRegion.ANKLE,
+        view = CameraView.FRONT,
+        kind = Kind.Reps(low = 5.0, high = 12.0),
+        primary = Lift("smallToe", "bigToe", level = "knee", levelTo = "opposite.knee"),
+        defaultTarget = 35.0,
+    )
+
+    /**
+     * Ankle eversion lying face up (the sole turning out): the same lines as
+     * [ankleInversionLying], the other way, so positive is the small toe rising.
+     */
+    public val ankleEversionLying: ExerciseDefinition = ExerciseDefinition(
+        id = "ankle.eversion.lying",
+        region = BodyRegion.ANKLE,
+        view = CameraView.FRONT,
+        kind = Kind.Reps(low = 3.0, high = 8.0),
+        primary = Lift("bigToe", "smallToe", level = "knee", levelTo = "opposite.knee"),
+        defaultTarget = 15.0,
+    )
+
     // Neck
 
     /**
@@ -281,6 +311,8 @@ public object ExerciseLibrary {
         trunkLateralFlexion,
         ankleDorsiflexionLying,
         anklePlantarflexionLying,
+        ankleInversionLying,
+        ankleEversionLying,
     )
 
     public fun definition(id: String): ExerciseDefinition? = all.firstOrNull { it.id == id }

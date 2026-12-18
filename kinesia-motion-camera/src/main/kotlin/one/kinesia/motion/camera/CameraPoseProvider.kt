@@ -31,6 +31,9 @@ import java.util.concurrent.Executors
  * - One collection at a time. The app asks for the CAMERA permission before collecting.
  * - [world] = true: poses also carry MediaPipe's 3D points, so angles hold when the patient
  *   isn't square to the camera. MediaPipe computes them anyway, so it costs almost nothing.
+ * - [feet] = true: poses also carry the big and small toe, found by RTMPose on the crop of the
+ *   legs. Only for the exercises that need them ([one.kinesia.motion.ExerciseDefinition.needsFootDetector]):
+ *   it runs a second model on every frame.
  */
 public class CameraPoseProvider(
     context: Context,
@@ -40,6 +43,7 @@ public class CameraPoseProvider(
     private val previewSurface: Preview.SurfaceProvider? = null,
     private val modelAssetPath: String = DEFAULT_POSE_MODEL,
     public val world: Boolean = false,
+    public val feet: Boolean = false,
 ) : PoseProvider {
 
     public enum class Camera { FRONT, BACK }
@@ -50,6 +54,7 @@ public class CameraPoseProvider(
         val analysisThread = Executors.newSingleThreadExecutor()
         val mainThread = ContextCompat.getMainExecutor(context)
         val detector = PoseDetector(context, modelAssetPath, minimumConfidence, world)
+        val footDetector = if (feet) FootDetector(context) else null
         val mirrored = camera == Camera.FRONT
 
         val analysis = ImageAnalysis.Builder()
@@ -60,7 +65,9 @@ public class CameraPoseProvider(
         analysis.setAnalyzer(analysisThread) { image ->
             image.use {
                 val bitmap = it.uprightBitmap(mirrored)
-                detector.detect(bitmap, it.imageInfo.timestamp / 1_000_000, mirrored)?.let { pose -> trySend(pose) }
+                detector.detect(bitmap, it.imageInfo.timestamp / 1_000_000, mirrored)?.let { pose ->
+                    trySend(footDetector?.add(bitmap, pose, mirrored) ?: pose)
+                }
             }
         }
         val useCases = listOfNotNull<UseCase>(
@@ -86,7 +93,10 @@ public class CameraPoseProvider(
             analysis.clearAnalyzer()
             mainThread.execute { cameraProvider?.unbind(*useCases.toTypedArray()) }
             // Queued after any frame still being analyzed.
-            analysisThread.execute { detector.close() }
+            analysisThread.execute {
+                detector.close()
+                footDetector?.close()
+            }
             analysisThread.shutdown()
         }
     }.conflate()

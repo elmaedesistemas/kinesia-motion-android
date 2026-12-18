@@ -70,6 +70,22 @@ public sealed interface Measure {
     }
 
     /**
+     * How far [to] rises over [from], as the angle between the line from→to and the line
+     * level→levelTo: 0 = parallel, positive = [to] higher in the image, negative = lower.
+     * Image only: it needs the camera's notion of up, like the forefoot seen from the feet.
+     */
+    @Serializable
+    public data class Lift(
+        val from: LandmarkRef,
+        val to: LandmarkRef,
+        val level: LandmarkRef,
+        val levelTo: LandmarkRef,
+    ) : Measure {
+        public constructor(from: String, to: String, level: String, levelTo: String) :
+            this(LandmarkRef.of(from), LandmarkRef.of(to), LandmarkRef.of(level), LandmarkRef.of(levelTo))
+    }
+
+    /**
      * The measure in 3D when the pose has world points for every joint it needs,
      * otherwise in the image.
      */
@@ -112,6 +128,13 @@ public sealed interface Measure {
                 Geometry.between(pf, pt, qf, qt)?.let { 90 - it }
             }
             is Opening -> Closing(from, to, otherFrom, otherTo).imageValue(pose, side)?.let { -it }
+            is Lift -> {
+                val pf = point(from) ?: return null
+                val pt = point(to) ?: return null
+                val pl = point(level) ?: return null
+                val pr = point(levelTo) ?: return null
+                Geometry.lift(pf, pt, pl, pr)
+            }
         }
     }
 
@@ -145,6 +168,7 @@ public sealed interface Measure {
                 Geometry3D.between(pf, pt, qf, qt)?.let { 90 - it }
             }
             is Opening -> Closing(from, to, otherFrom, otherTo).worldValue(pose, side)?.let { -it }
+            is Lift -> null
         }
     }
 
@@ -157,6 +181,7 @@ public sealed interface Measure {
             is Tilt -> listOf(a, b)
             is Closing -> listOf(from, to, otherFrom, otherTo)
             is Opening -> listOf(from, to, otherFrom, otherTo)
+            is Lift -> listOf(from, to, level, levelTo)
         }
         return refs.map { it.joint(side) }
     }
@@ -174,6 +199,7 @@ internal object MeasureSerializer : KeyedSerializer<Measure>("one.kinesia.motion
         is Measure.Tilt -> "tilt" to json.encodeToJsonElement(Measure.Tilt.serializer(), value)
         is Measure.Closing -> "closing" to json.encodeToJsonElement(Measure.Closing.serializer(), value)
         is Measure.Opening -> "opening" to json.encodeToJsonElement(Measure.Opening.serializer(), value)
+        is Measure.Lift -> "lift" to json.encodeToJsonElement(Measure.Lift.serializer(), value)
     }
 
     override fun decodeCase(key: String, body: JsonElement, json: Json): Measure? = when (key) {
@@ -183,6 +209,7 @@ internal object MeasureSerializer : KeyedSerializer<Measure>("one.kinesia.motion
         "tilt" -> json.decodeFromJsonElement(Measure.Tilt.serializer(), body)
         "closing" -> json.decodeFromJsonElement(Measure.Closing.serializer(), body)
         "opening" -> json.decodeFromJsonElement(Measure.Opening.serializer(), body)
+        "lift" -> json.decodeFromJsonElement(Measure.Lift.serializer(), body)
         else -> null
     }
 }

@@ -16,9 +16,11 @@ import kotlinx.serialization.encoding.Encoder
 @Serializable(with = LandmarkRefSerializer::class)
 public data class LandmarkRef(val landmark: Landmark, val isOpposite: Boolean = false) {
     public enum class Landmark {
-        NOSE, NECK, ROOT, EYE, EAR, SHOULDER, ELBOW, WRIST, HIP, KNEE, ANKLE, HEEL, TOE;
+        NOSE, NECK, ROOT, EYE, EAR, SHOULDER, ELBOW, WRIST, HIP, KNEE, ANKLE, HEEL, TOE, BIG_TOE, SMALL_TOE;
 
-        public val rawValue: String get() = name.lowercase()
+        /** The name in JSON, the same as iOS: "knee", "bigToe". */
+        public val rawValue: String
+            get() = name.lowercase().split("_").mapIndexed { i, part -> if (i == 0) part else part.replaceFirstChar(Char::uppercase) }.joinToString("")
     }
 
     public val stringValue: String
@@ -41,6 +43,8 @@ public data class LandmarkRef(val landmark: Landmark, val isOpposite: Boolean = 
             Landmark.ANKLE -> Joint.ankle(side)
             Landmark.HEEL -> Joint.heel(side)
             Landmark.TOE -> Joint.toe(side)
+            Landmark.BIG_TOE -> Joint.bigToe(side)
+            Landmark.SMALL_TOE -> Joint.smallToe(side)
         }
     }
 

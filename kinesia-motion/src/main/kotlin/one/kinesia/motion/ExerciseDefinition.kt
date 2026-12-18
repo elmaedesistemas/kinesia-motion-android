@@ -71,6 +71,15 @@ public data class ExerciseDefinition(
         (listOf(primary) + rules.map { it.measure })
             .flatMap { it.joints(side) }
             .distinct()
+
+    /**
+     * Whether it reads the big or small toe, which the body detectors don't see: the app has to
+     * run a foot detector too ([RTMPoseFoot]).
+     */
+    public val needsFootDetector: Boolean
+        get() = joints(BodySide.LEFT).any {
+            it in setOf(Joint.LEFT_BIG_TOE, Joint.RIGHT_BIG_TOE, Joint.LEFT_SMALL_TOE, Joint.RIGHT_SMALL_TOE)
+        }
 }
 
 internal object KindSerializer : KeyedSerializer<ExerciseDefinition.Kind>("one.kinesia.motion.ExerciseDefinition.Kind") {

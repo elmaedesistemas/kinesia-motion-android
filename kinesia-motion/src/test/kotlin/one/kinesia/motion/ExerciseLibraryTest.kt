@@ -22,7 +22,7 @@ class ExerciseLibraryTest {
                 "elbow.flexion", "knee.flexion.standing", "shoulder.flexion", "shoulder.abduction",
                 "hip.flexion.standing", "hip.abduction.standing", "ankle.dorsiflexion.lunge", "neck.lateralFlexion",
                 "shoulder.extension", "hip.extension.standing", "trunk.flexion", "trunk.lateralFlexion",
-                "ankle.dorsiflexion.lying", "ankle.plantarflexion.lying",
+                "ankle.dorsiflexion.lying", "ankle.plantarflexion.lying", "ankle.inversion.lying", "ankle.eversion.lying",
             ),
             ExerciseLibrary.all.map { it.id },
         )
