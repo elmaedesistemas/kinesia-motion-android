@@ -35,6 +35,13 @@ public data class FaceRep(
      * measured, 0 or below included. It stays out of [FaceEngine.averageSymmetry].
      */
     val isStill: Boolean = false,
+    /**
+     * What the watched region ([FaceMovement.watches]) did near the movement's peak, graded. null when
+     * the detector doesn't give the eye lids and mouth corners.
+     */
+    val synkinesis: FaceSynkinesis? = null,
+    /** [FaceLibrary.eyeClosure] only: how far each eye closed. null for the other movements. */
+    val eyeClosure: FaceEyeClosure? = null,
 )
 
 /**
@@ -78,6 +85,8 @@ public sealed interface FaceEvent {
  *    movement starts, ends and counts it.
  * 3. Frames with the head turned or tilted are skipped.
  * 4. A rep with a hand over the face at any point is marked assisted.
+ * 5. Each rep also reads the part of the face the movement shouldn't move ([FaceSynkinesis]) and, when
+ *    closing the eyes, how far each eye closed ([FaceEyeClosure]), against the same rest.
  *
  * With a [guide], step 2 changes: there are no thresholds. Attempts follow the clock (move, relax,
  * move…) and each one keeps each side's largest change from rest, whatever it is: 0 and negative values
@@ -124,6 +133,9 @@ public class FaceEngine(movement: FaceMovement) {
     private val restLeft = mutableListOf<Double>()
     private val restRight = mutableListOf<Double>()
     private var rest: Pair<Double, Double>? = null
+    private val restExtras = mutableListOf<FaceExtras>()
+    private var extrasRest: FaceExtras? = null
+    private val samples = mutableListOf<FaceExtraSample>()
     private var inRep = false
     private var repStart = 0.0
     private var peakLeft = 0.0
@@ -143,6 +155,8 @@ public class FaceEngine(movement: FaceMovement) {
         restLeft.clear()
         restRight.clear()
         rest = null
+        restExtras.clear()
+        extrasRest = null
         isRestReady = false
         nextAttempt = null
         resetRep()
@@ -181,16 +195,20 @@ public class FaceEngine(movement: FaceMovement) {
             return events
         }
 
+        val extras = FaceExtras.read(frame)
+
         // 1. Learn the rest.
         val rest = rest
         if (rest == null) {
             restLeft += left
             restRight += right
+            if (extras != null) restExtras += extras
             if (restLeft.size >= restFrames) {
                 val l = restLeft.median()
                 val r = restRight.median()
                 if (l != null && r != null) {
                     this.rest = l to r
+                    extrasRest = FaceExtras.median(restExtras)
                     isRestReady = true
                     nextAttempt = frame.timestamp
                     events += FaceEvent.RestReady
@@ -203,7 +221,15 @@ public class FaceEngine(movement: FaceMovement) {
         val dl = left - rest.first
         val dr = right - rest.second
         current = dl to dr
-        guide?.let { return events + attempt(frame, dl, dr, it) }
+        fun sample() {
+            val now = extras ?: return
+            val restOf = extrasRest ?: return
+            samples += FaceExtraSample(max(dl, dr), now.closing(restOf), now.cornerShift(restOf))
+        }
+        guide?.let {
+            if (inRep || frame.timestamp >= (nextAttempt ?: frame.timestamp)) sample()
+            return events + attempt(frame, dl, dr, it)
+        }
         val active = when (countedSide) {
             BodySide.LEFT -> dl
             BodySide.RIGHT -> dr
@@ -216,6 +242,7 @@ public class FaceEngine(movement: FaceMovement) {
             repStart = frame.timestamp
         }
         if (!inRep) return events
+        sample()
         frames += 1
         if (frame.isHandOverFace) assisted = true
         peakLeft = max(peakLeft, dl)
@@ -232,7 +259,9 @@ public class FaceEngine(movement: FaceMovement) {
                 val weakerPeak = max(0.0, min(peakLeft, peakRight))
                 val weaker = if (stronger - weakerPeak <= evenMargin * stronger) null
                 else if (peakLeft < peakRight) BodySide.LEFT else BodySide.RIGHT
-                val rep = FaceRep(peakLeft, peakRight, 100 * weakerPeak / stronger, weaker, frame.timestamp - repStart, assisted)
+                val (synkinesis, closure) = FaceExtraSample.measure(samples, movement, weaker)
+                val rep = FaceRep(peakLeft, peakRight, 100 * weakerPeak / stronger, weaker, frame.timestamp - repStart,
+                    assisted, synkinesis = synkinesis, eyeClosure = closure)
                 reps += rep
                 events += FaceEvent.RepCompleted(rep)
             }
@@ -261,7 +290,9 @@ public class FaceEngine(movement: FaceMovement) {
         if (duration < guide.move) return events
         // Too few frames facing the camera (head turned, face lost): measure it again.
         if (frames >= minimumFrames) {
-            val rep = guidedRep(duration)
+            val base = guidedRep(duration)
+            val (synkinesis, closure) = FaceExtraSample.measure(samples, movement, base.weaker)
+            val rep = base.copy(synkinesis = synkinesis, eyeClosure = closure)
             reps += rep
             events += FaceEvent.RepCompleted(rep)
         }
@@ -287,5 +318,6 @@ public class FaceEngine(movement: FaceMovement) {
         peakRight = 0.0
         frames = 0
         assisted = false
+        samples.clear()
     }
 }
