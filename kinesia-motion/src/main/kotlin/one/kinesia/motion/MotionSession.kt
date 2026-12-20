@@ -55,6 +55,8 @@ public class MotionSession(
 
     private val lock = Any()
     private var engine = makeEngine()
+    private val recorder = MotionRecorder()
+    private var best: RepMotion? = null
     private var snap = MotionSnapshot(missingJoints = exercise.primary.joints(side))
     private val state = MutableStateFlow(snap)
     private val _events = MutableSharedFlow<MotionEvent>(
@@ -76,6 +78,19 @@ public class MotionSession(
     public val peaks: List<Double> get() = synchronized(lock) { engine.peaks }
     /** The clean reps so far, with their timing and confidence. */
     public val reps: List<Rep> get() = synchronized(lock) { engine.reps }
+
+    /**
+     * The clean rep with the highest peak, as body points over time, to save and play back.
+     * null until a clean rep ends, or when [recordsMotion] is off.
+     */
+    public val bestMotion: RepMotion? get() = synchronized(lock) { best }
+
+    /** Keeps the last seconds of poses to cut out [bestMotion]. Off: nothing is kept. */
+    public var recordsMotion: Boolean = true
+        set(value) {
+            field = value
+            if (!value) synchronized(lock) { recorder.clear(); best = null }
+        }
 
     // Running
 
@@ -123,11 +138,16 @@ public class MotionSession(
                 holdProgress = engine.holdProgress,
                 confidence = engine.confidence,
             )
+            if (recordsMotion) recorder.add(pose, engine.value)
             events += updateBaseline()
 
             for (event in events) {
                 when (event) {
-                    is MotionEvent.RepCompleted -> snap = snap.copy(lastRep = event.rep)
+                    is MotionEvent.RepCompleted -> {
+                        snap = snap.copy(lastRep = event.rep)
+                        val motion = if (recordsMotion) recorder.cut(event.rep) else null
+                        if (motion != null && motion.peak >= (best?.peak ?: Double.NEGATIVE_INFINITY)) best = motion
+                    }
                     is MotionEvent.RepRejected -> snap = snap.copy(lastRep = event.rep)
                     else -> {}
                 }
@@ -153,6 +173,8 @@ public class MotionSession(
 
     private fun resetLocked() {
         engine = makeEngine()
+        recorder.clear()
+        best = null
         visibilityStreak = 0
         pendingSetup = emptySet()
         setupStreak = 0

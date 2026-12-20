@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.17.0 · 2026-12-19
+
+The best repetition as body points, to play it back on a 3D avatar.
+
+- `RepMotion`: one repetition frame by frame: 18 joints (`RepMotion.JOINTS`) with x, y, z, the time
+  and the measured value of each frame. `Space.WORLD` keeps the 3D points (meters, y up); `Space.IMAGE`, when the
+  phone gave no 3D for most frames, keeps the image points in image heights with y up. `encoded()` and
+  `RepMotion.decode` write and read compact JSON (about 10–40 KB) that the iOS SDK reads and writes the same way.
+- `MotionSession.bestMotion`: the clean rep with the highest peak, cut from rest to rest from the
+  last 15 seconds of poses, at up to 30 frames per second. `recordsMotion = false` keeps nothing.
+  `reset()` and `configure` clear it.
+- No video and no face points are kept.
+
 ## 0.16.0 · 2026-12-17
 
 Ankle inversion and eversion, lying down, read from the feet with RTMPose.
