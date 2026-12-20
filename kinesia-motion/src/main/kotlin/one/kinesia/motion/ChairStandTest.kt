@@ -85,7 +85,7 @@ public class ChairStandTest(
 
     public fun process(pose: Pose): List<Event> {
         val events = mutableListOf<Event>()
-        val reading = read(pose)
+        val reading = SeatedReading.read(pose)
         if (isRunning) runningFrames++
 
         if (reading != null) {
@@ -198,23 +198,25 @@ public class ChairStandTest(
         return result
     }
 
-    private data class Reading(val side: BodySide, val thigh: Double, val knee: Double?)
-
     public companion object {
+        /** Joints the test reads, for one side. */
+        public fun joints(side: BodySide): List<Joint> = SeatedReading.joints(side)
+    }
+}
+
+/** The thigh (and knee) of the side the detector sees better, in the image. Shared by the chair tests. */
+internal data class SeatedReading(val side: BodySide, val thigh: Double, val knee: Double?) {
+    internal companion object {
         private val THIGH = Measure.FromVertical("hip", "knee")
         private val KNEE = Measure.Flexion("hip", "knee", "ankle")
 
-        /** Joints the test reads, for one side. */
-        public fun joints(side: BodySide): List<Joint> = (THIGH.joints(side) + KNEE.joints(side)).distinct()
+        fun joints(side: BodySide): List<Joint> = (THIGH.joints(side) + KNEE.joints(side)).distinct()
 
-        /**
-         * The thigh (and knee) of the side the detector sees better. In a side view the far leg is
-         * hidden behind the near one and comes with lower confidence.
-         */
-        private fun read(pose: Pose): Reading? =
+        /** In a side view the far leg is hidden behind the near one and comes with lower confidence. */
+        fun read(pose: Pose): SeatedReading? =
             BodySide.entries.mapNotNull { side ->
                 val thigh = THIGH.value(pose, side, MeasureSpace.IMAGE) ?: return@mapNotNull null
-                val reading = Reading(side, thigh, KNEE.value(pose, side, MeasureSpace.IMAGE))
+                val reading = SeatedReading(side, thigh, KNEE.value(pose, side, MeasureSpace.IMAGE))
                 val confidence = pose.confidence(listOf(Joint.hip(side), Joint.knee(side))) ?: 0.0
                 // A side with its ankle in view is the better one when confidence ties.
                 reading to confidence + if (reading.knee == null) 0.0 else 0.001
